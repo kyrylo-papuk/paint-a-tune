@@ -278,3 +278,47 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
   text-decoration: none;
 }
 
+/* две эпохи одной страницы: линия времени «тогда — сейчас» (букет/ёлка, письмо с фонариками/зимнее письмо) */
+.era { animation: eraIn .8s ease both; }
+@keyframes eraIn { from { opacity: 0; filter: blur(10px); } }
+.era-switch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin: -14px auto 18px;
+  font: 12px/1 ui-monospace, "SFMono-Regular", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  letter-spacing: .14em;
+}
+.era-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 6px;
+  border: 0;
+  background: none;
+  color: rgba(255, 255, 255, .5);
+  font: inherit;
+  letter-spacing: inherit;
+  white-space: nowrap;
+  transition: color .2s;
+}
+.era-btn:hover, .era-btn[aria-pressed="true"] { color: #fff; }
+.era-btn:focus-visible { outline: 2px solid var(--era-accent, #f6b92c); outline-offset: 2px; border-radius: 6px; }
+.era-rewind { color: var(--era-accent, #f6b92c); letter-spacing: -.1em; }
+.era-track { position: relative; flex: 0 1 160px; min-width: 28px; height: 1px; background: rgba(255, 255, 255, .25); }
+.era-track i { /* точка едет по линии времени */
+  position: absolute;
+  top: 50%;
+  left: 100%;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  translate: -50% -50%;
+  background: var(--era-accent, #f6b92c);
+  box-shadow: 0 0 12px var(--era-accent, #f6b92c);
+  transition: left .6s cubic-bezier(.3, .7, .2, 1), background .6s;
+}
+.era-flowers .era-track i, .era-lanterns .era-track i { left: 0; }
+@media (max-width: 640px) { .era-switch { gap: 8px; font-size: 11px; letter-spacing: .06em; } }

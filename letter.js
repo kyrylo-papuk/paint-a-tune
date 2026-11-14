@@ -1,27 +1,81 @@
-// Письмо мишке: стих из защищённой базы на 3D-листе + летящие объёмные фонарики
+// Письма мышонку. «Сейчас» — зимнее письмо на бумаге с зайчиком (сцену за ним рисует winter.js),
+// «тогда» — первое письмо: стих на 3D-листе рисовой бумаги и летящие объёмные фонарики.
 const { t, store } = App;
 
 App.addText({
-  zh: { pageTitle: '给小熊的信 · 小小紫禁城', eyebrow: '一封写给你的信', noLetter: '信还在路上……', sign: '—— 永远爱你的 {name}' },
-  en: { pageTitle: 'A letter for my little bear · Our Little Palace', eyebrow: 'A letter written for you', noLetter: 'The letter is still on its way…', sign: '— Forever yours, {name}' },
+  zh: {
+    pageTitle: '给小老鼠的信 · 小小紫禁城', eyebrow: '一封写给你的信', eyebrowWinter: '下雪天写给你的信', noLetter: '信还在路上……', sign: '—— 永远爱你的 {name}',
+    eraThen: '那时 · 灯笼下的信', eraNow: '现在 · 冬天的信', bunny: '小兔子在啃信，摸摸它',
+    edit: '✎ 写信', editDraft: '✎ 草稿还没保存，点这里', editTitle: '冬天的信', titlePh: '标题', subPh: '副标题（可以不填）',
+    textPh: '正文：空一行分段，**这样** 包住的一段会加粗', editHint: '信保存在有密码的数据库里，不在代码里。', save: '保存', cancel: '取消',
+  },
+  en: {
+    pageTitle: 'A letter for my little mouse · Our Little Palace', eyebrow: 'A letter written for you', eyebrowWinter: 'A letter for a snowy day', noLetter: 'The letter is still on its way…', sign: '— Forever yours, {name}',
+    eraThen: 'Then · the lantern letter', eraNow: 'Now · the winter letter', bunny: 'A bunny nibbling the letter — pet it',
+    edit: '✎ Write the letter', editDraft: '✎ The draft is not saved yet — open', editTitle: 'The winter letter', titlePh: 'Title', subPh: 'Subtitle (optional)',
+    textPh: 'Text: a blank line starts a new stanza, a stanza wrapped in **stars** is bold', editHint: 'The letter is kept in the password-protected database, not in the code.', save: 'Save', cancel: 'Cancel',
+  },
 });
 App.translate();
 document.title = t('pageTitle');
 
 const $ = id => document.getElementById(id);
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+$('bunny').setAttribute('aria-label', t('bunny'));
 
-// ---------- письмо: текст хранится в базе под паролем, не в коде ----------
+// ---------- письма: тексты хранятся в базе под паролем, не в коде ----------
+// letters/winter — зимнее письмо; остальные записи — прежние письма, из них показываем самое свежее
 
-let shown = '';
-store.on(data => {
-  const letter = Object.values(data.letters || {}).sort((a, b) => (b.at || 0) - (a.at || 0))[0];
-  const key = letter ? (letter.at || 0) + ':' + String(letter.text || '').length : '';
-  if (key === shown) return;
-  shown = key;
+let saved = null, shownWinter = '', shownOld = '';
+const signOf = letter => t('sign').replace('{name}', App.names[letter.from] || App.names.a);
+const canEdit = App.unlocked && App.me === 'a'; // письмо пишет автор
+const draftPending = () => { // черновик из private/ ещё не сохранён в базу (или отличается от сохранённого)
+  const d = window.LETTER_DRAFT;
+  return !!d && (!saved || saved.title !== d.title || (saved.sub || '') !== (d.sub || '') || saved.text !== d.text);
+};
+
+const reveal = reduce ? null : new IntersectionObserver(entries => { // строфы проявляются, когда до них дочитали
+  for (const e of entries) if (e.isIntersecting) { e.target.classList.add('in'); reveal.unobserve(e.target); }
+}, { rootMargin: '0px 0px -6% 0px' });
+
+function showWinter() {
+  const letter = saved || window.LETTER_DRAFT || null;
+  $('wEdit').hidden = !canEdit;
+  $('wEdit').textContent = t(draftPending() ? 'editDraft' : 'edit');
+  $('wEdit').classList.toggle('draft', draftPending());
+  const key = letter ? [letter.at || 'draft', letter.title, String(letter.text || '').length].join(':') : '-';
+  if (key === shownWinter) return;
+  shownWinter = key;
+  $('wEmpty').hidden = !!letter;
+  $('wTitle').textContent = letter ? String(letter.title || '') : '';
+  $('wSub').textContent = letter ? String(letter.sub || '') : '';
+  $('wSign').textContent = letter ? signOf(letter) : '';
+  const body = $('wBody');
+  body.replaceChildren();
+  const stanzas = letter ? String(letter.text || '').replace(/\r/g, '').split(/\n\s*\n/).map(s => s.trim()).filter(Boolean) : [];
+  for (let text of stanzas) { // пустая строка делит строфы; строфа в **звёздочках** — выделенная
+    const strong = /^\*\*[\s\S]+\*\*$/.test(text);
+    if (strong) text = text.slice(2, -2).trim();
+    const stanza = document.createElement('p');
+    stanza.className = 'stanza' + (strong ? ' strong' : '') + (/^[\s❤♥️]+$/.test(text) ? ' heart' : '');
+    for (const row of text.split('\n')) {
+      const line = document.createElement('span');
+      line.className = 'line';
+      line.textContent = row.trim();
+      stanza.append(line);
+    }
+    body.append(stanza);
+    if (reveal) reveal.observe(stanza);
+  }
+}
+
+function showOld(letter) {
+  const key = letter ? (letter.at || 0) + ':' + String(letter.text || '').length : '-';
+  if (key === shownOld) return;
+  shownOld = key;
   $('lEmpty').hidden = !!letter;
   $('lTitle').textContent = letter ? String(letter.title || '') : '';
-  $('lSign').textContent = letter ? t('sign').replace('{name}', App.names[letter.from] || App.names.a) : '';
+  $('lSign').textContent = letter ? signOf(letter) : '';
   const lines = letter ? String(letter.text || '').split('\n').map(s => s.trim()).filter(Boolean) : [];
   const body = $('lBody');
   body.replaceChildren();
@@ -37,9 +91,50 @@ store.on(data => {
     });
     body.append(stanza);
   }
+}
+
+store.on(data => {
+  const all = data.letters || {};
+  saved = all.winter || null;
+  showWinter();
+  showOld(Object.entries(all).filter(([key]) => key !== 'winter').map(([, letter]) => letter).sort((a, b) => (b.at || 0) - (a.at || 0))[0]);
 });
 
-// лист чуть поворачивается за курсором — так видна глубина
+// на локальном сервере подхватываем черновик из private/ (в репозиторий эта папка не попадает)
+if (['localhost', '127.0.0.1'].includes(location.hostname)) {
+  const draft = document.createElement('script');
+  draft.src = 'private/winter-letter.js';
+  draft.onload = showWinter;
+  document.head.append(draft);
+}
+
+// окно «написать письмо»: сохраняет зимнее письмо в защищённую базу
+$('wEdit').onclick = () => {
+  const from = draftPending() ? window.LETTER_DRAFT : saved || {};
+  const m = document.createElement('div');
+  m.className = 'modal';
+  m.innerHTML = `<form class="w-editor"><h2></h2><input name="title" maxlength="120" autocomplete="off" required>
+    <input name="sub" maxlength="160" autocomplete="off"><textarea name="text" maxlength="20000" required></textarea>
+    <p class="hint"></p><div class="actions"><button type="button" class="btn-soft"></button><button type="submit" class="btn-red"></button></div></form>`;
+  const form = m.querySelector('form'), f = form.elements;
+  m.querySelector('h2').textContent = t('editTitle');
+  m.querySelector('.hint').textContent = t('editHint');
+  m.querySelector('.btn-soft').textContent = t('cancel');
+  m.querySelector('.btn-red').textContent = t('save');
+  f.title.placeholder = t('titlePh'); f.title.value = from.title || '';
+  f.sub.placeholder = t('subPh'); f.sub.value = from.sub || '';
+  f.text.placeholder = t('textPh'); f.text.value = from.text || '';
+  m.querySelector('.btn-soft').onclick = () => m.remove();
+  m.onclick = e => { if (e.target === m) m.remove(); };
+  form.onsubmit = async e => {
+    e.preventDefault();
+    await store.set('letters/winter', { title: f.title.value.trim(), sub: f.sub.value.trim(), text: f.text.value.replace(/\r/g, '').trim(), from: App.me, at: Date.now() });
+    m.remove();
+  };
+  document.body.append(m);
+};
+
+// лист первого письма чуть поворачивается за курсором — так видна глубина
 if (!reduce) {
   addEventListener('pointermove', e => {
     const x = e.clientX / innerWidth - 0.5, y = e.clientY / innerHeight - 0.5;
@@ -165,17 +260,46 @@ function frame(now) {
     const y = L.y - my * 30 * L.z;
     drawLantern(L, x, y);
   }
-  if (!reduce && !document.hidden) raf = requestAnimationFrame(frame);
+  if (!reduce && !document.hidden && era === 'lanterns') raf = requestAnimationFrame(frame);
 }
 
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && !reduce) { cancelAnimationFrame(raf); last = performance.now(); raf = requestAnimationFrame(frame); }
-});
+// ---------- две эпохи: зимнее письмо сейчас, письмо с фонариками — «отмотать назад» ----------
+
+const views = { winter: $('eraWinter'), lanterns: $('eraLanterns') };
+const eraButtons = document.querySelectorAll('.era-btn');
+const themeColor = document.querySelector('meta[name="theme-color"]');
+let era = '';
+
+function playLanterns() {
+  cancelAnimationFrame(raf);
+  if (era !== 'lanterns') return;
+  last = performance.now();
+  raf = requestAnimationFrame(frame);
+}
+
+function setEra(next) {
+  if (next === era) return;
+  era = next;
+  const winter = era === 'winter';
+  document.body.classList.toggle('era-winter', winter);
+  document.body.classList.toggle('era-lanterns', !winter);
+  views.winter.hidden = !winter;
+  views.lanterns.hidden = winter;
+  eraButtons.forEach(button => button.setAttribute('aria-pressed', button.dataset.era === era));
+  themeColor.content = winter ? '#131a3e' : '#120b22';
+  try { history.replaceState(null, '', winter ? location.pathname + location.search : '#lanterns'); } catch {}
+  scrollTo(0, 0);
+  if (winter) Winter.start();
+  else { Winter.stop(); resize(); }
+  playLanterns();
+}
+
+eraButtons.forEach(button => button.addEventListener('click', () => setEra(button.dataset.era)));
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !reduce) playLanterns(); });
 let resizeTimer;
 addEventListener('resize', () => {
   clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(() => { resize(); if (reduce) frame(performance.now()); }, 150);
+  resizeTimer = setTimeout(() => { if (era === 'lanterns') { resize(); if (reduce) frame(performance.now()); } }, 150);
 });
 
-resize();
-raf = requestAnimationFrame(frame);
+setEra(location.hash === '#lanterns' ? 'lanterns' : 'winter');

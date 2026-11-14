@@ -153,10 +153,36 @@ function drawSky(time) {
 function setLanguage() {
   const key=App.lang === 'zh' ? 'flowerZh' : 'flowerEn';
   document.querySelectorAll('[data-flower-zh]').forEach(node=>{ node.textContent=node.dataset[key]; });
-  document.title=App.lang === 'zh' ? '给我的小熊 · 刘晚晴' : 'For my little bear · 刘晚晴';
+  document.title=App.lang === 'zh' ? '给我的小老鼠 · 刘晚晴' : 'For my little mouse · 刘晚晴';
 }
 
+// Two eras of one page: the letter tree is "now", the bouquet is a rewind to "then".
+const eraViews = { tree:document.querySelector('#eraTree'), flowers:document.querySelector('#eraFlowers') };
+const eraButtons = document.querySelectorAll('.era-btn');
+const themeColor = document.querySelector('meta[name="theme-color"]');
+let era = '';
+function setEra(next) {
+  if (next === era) return;
+  era = next;
+  const tree = era === 'tree';
+  document.body.classList.toggle('era-tree', tree);
+  document.body.classList.toggle('era-flowers', !tree);
+  eraViews.tree.hidden = !tree;
+  eraViews.flowers.hidden = tree;
+  eraButtons.forEach(button=>button.setAttribute('aria-pressed', button.dataset.era === era));
+  themeColor.content = tree ? '#080c18' : '#0b0918';
+  try { history.replaceState(null, '', tree ? location.pathname + location.search : '#flowers'); } catch {}
+  cancelAnimationFrame(frame);
+  if (tree) Tree.start(); else { Tree.stop(); growBouquet(); resizeSky(); }
+}
+
+eraButtons.forEach(button=>button.addEventListener('click',()=>setEra(button.dataset.era)));
 replay.addEventListener('click',()=>{growBouquet(); replay.blur();});
-addEventListener('resize',()=>{cancelAnimationFrame(frame); resizeSky();});
-reducedMotion.addEventListener('change',()=>{cancelAnimationFrame(frame); growBouquet(); resizeSky();});
-setLanguage(); growBouquet(); resizeSky();
+document.querySelector('#replayTree').addEventListener('click',event=>{Tree.start(); event.currentTarget.blur();});
+addEventListener('resize',()=>{ if (era === 'flowers') { cancelAnimationFrame(frame); resizeSky(); } });
+reducedMotion.addEventListener('change',()=>{ if (era === 'flowers') { cancelAnimationFrame(frame); growBouquet(); resizeSky(); } });
+// the letter scene fills the screen under the sticky menu, whatever height the menu wraps to
+const topnav = document.querySelector('.topnav');
+new ResizeObserver(()=>document.body.style.setProperty('--nav-h', topnav.offsetHeight + 'px')).observe(topnav);
+document.body.style.setProperty('--nav-h', topnav.offsetHeight + 'px');
+setLanguage(); setEra(location.hash === '#flowers' ? 'flowers' : 'tree');
