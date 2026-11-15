@@ -82,31 +82,90 @@ window.PIXEL = {
     ],
   },
 
-  // он: пока условная внешность — подгоним по фотографиям
+  // он: тёмно-русые волосы с чёлкой до очков, прямоугольные очки, голубые глаза; тёмная футболка с маленьким рисунком, шорты. Чуть выше неё
   him: {
     palette: {
-      h: '#5a3d2b', H: '#7d5a40',
-      s: '#f3cba8', S: '#dfae8a',
-      e: '#3a2420',
-      b: '#f0a39a', m: '#b5564f',
-      t: '#8fa1c4', T: '#7688ad', // футболка
-      k: '#4c5372', K: '#3d4460', // штаны
+      h: '#a67f4c', H: '#cda66d', // волосы и блик
+      s: '#f0c4a2', S: '#dba886', // кожа и тень
+      e: '#3a2a22', E: '#3f86dc', w: '#ffffff', // закрытые глаза; голубые глаза и белок
+      g: '#4a5072', // оправа очков
+      b: '#f0a39a', m: '#b5564f', // румянец и губы
+      t: '#4f5469', T: '#3d4154', // футболка
+      p: '#f08a3c', // рисунок на футболке
+      k: '#5d6f9c', K: '#4a5a84', // шорты
+      r: '#3a3d4a', // шлёпанцы
     },
-    headAsleep: [
+    head: [ // голова: глаза открыты, в очках
       '....hhhhhh...',
       '..hhhhhhhhh..',
-      '.hhhHHhhhhhh.',
+      '.hhhHHhhhHhh.',
       '.hhHhhhhhhhh.',
-      '.hhhhsshhhhh.',
-      '.hhssssssshh.',
-      '.hsssssssssh.',
-      '.hseessseesh.',
-      '.hsssssssssh.',
-      '..sbsssssbs..',
+      '.hhhhhhhhhhh.',
+      '.hhhhhshhhhh.',
+      '.hhhhhshhhhh.',
+      '.hgEwgggEwgh.',
+      '.hsggsssggsh.',
+      '.hsbsssssbsh.',
       '..ssssmmsss..',
       '...sssssss...',
       '....sssss....',
       '.....SSS.....',
+    ],
+    headAsleep: [ // голова: глаза закрыты, без очков
+      '....hhhhhh...',
+      '..hhhhhhhhh..',
+      '.hhhHHhhhHhh.',
+      '.hhHhhhhhhhh.',
+      '.hhhhhhhhhhh.',
+      '.hhhhhshhhhh.',
+      '.hhssssssshh.',
+      '.hseessseesh.',
+      '.hsssssssssh.',
+      '.hsbsssssbsh.',
+      '..ssssmmsss..',
+      '...sssssss...',
+      '....sssss....',
+      '.....SSS.....',
+    ],
+    stand: [ // в полный рост
+      '.....hhhhhh.....',
+      '...hhhhhhhhh....',
+      '..hhhHHhhhHhh...',
+      '..hhHhhhhhhhh...',
+      '..hhhhhhhhhhh...',
+      '..hhhhhshhhhh...',
+      '..hhhhhshhhhh...',
+      '..hgEwgggEwgh...',
+      '..hsggsssggsh...',
+      '..hsbsssssbsh...',
+      '...ssssmmsss....',
+      '....sssssss.....',
+      '.....sssss......',
+      '......SSS.......',
+      '..ttttttttttt...',
+      '.ttttttttttttt..',
+      '.ttttttttttttt..',
+      '.ttTtttttpttTt..',
+      '.sstttttttttss..',
+      '.sstttttttttss..',
+      '.sstttttttttss..',
+      '.sstttttttttss..',
+      '.sSTTTTTTTTTSs..',
+      '...kkkkkkkkk....',
+      '...kkkkkkkkk....',
+      '...kkkkkkkkk....',
+      '...kkkk.kkkk....',
+      '...kkkk.kkkk....',
+      '...KKKK.KKKK....',
+      '....sss.sss.....',
+      '....sss.sss.....',
+      '....sss.sss.....',
+      '....sss.sss.....',
+      '....sss.sss.....',
+      '....sss.sss.....',
+      '....ssS.Sss.....',
+      '....sss.sss.....',
+      '...rrrr.rrrr....',
     ],
   },
 
