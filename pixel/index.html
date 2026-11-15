@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Пиксельные модельки</title>
+  <style>
+    body { margin: 0; padding: 24px; background: #1c2242; color: #ffe9c4; font: 14px/1.5 ui-monospace, Menlo, Consolas, monospace; }
+    h1 { margin: 0 0 16px; font-size: 18px; font-weight: 400; }
+    .models { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-end; }
+    figure { margin: 0; padding: 14px; border: 2px solid #ffe9c4; background: #eadfcb; color: #3a2420; text-align: center; box-shadow: 4px 4px 0 rgba(0, 0, 0, .5); }
+    canvas { display: block; margin: 0 auto 8px; image-rendering: pixelated; image-rendering: crisp-edges; }
+  </style>
+</head>
+<body>
+  <h1>Пиксельные модельки — pixel/people.js</h1>
+  <div id="models" class="models"></div>
+  <script src="people.js"></script>
+  <script>
+    // каждый спрайт каждой модельки — увеличенно, чтобы было удобно рассматривать и править
+    const ZOOM = 8;
+    for (const [who, model] of Object.entries(PIXEL)) {
+      if (!model.palette) continue;
+      for (const [name, rows] of Object.entries(model)) {
+        if (!Array.isArray(rows)) continue;
+        const canvas = document.createElement('canvas');
+        canvas.width = rows[0].length; canvas.height = rows.length;
+        canvas.style.width = canvas.width * ZOOM + 'px';
+        PIXEL.draw(canvas.getContext('2d'), rows, model.palette, 0, 0);
+        const figure = document.createElement('figure');
+        figure.append(canvas, `${who}.${name}`);
+        document.getElementById('models').append(figure);
+      }
+    }
+  </script>
+</body>
+</html>
