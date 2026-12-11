@@ -47,6 +47,9 @@ export class RoomScene extends Phaser.Scene {
     this.spots.update(time, delta);
   }
 
+  /** Камера уже едет к вещи, на которую нажали: вот-вот что-то откроется. */
+  get busy(): boolean { return this.going; }
+
   /** Запас вокруг вещи для нажатия пальцем — в пикселях картинки. */
   private get slack(): number { return 9 / this.view.scale; }
 
@@ -92,6 +95,15 @@ export class RoomScene extends Phaser.Scene {
     this.open(spot.id);
     // если ничего не открылось (сайт ещё заперт или что-то не загрузилось) — отъезжаем обратно
     this.time.delayedCall(120, () => { if (!this.covered) void this.view.back(); });
+  }
+
+  /** Картинка комнаты уступает место квартире с человечками (и возвращается): сцена засыпает как есть, с камерой и всем живым. */
+  setShown(shown: boolean): void {
+    if (!this.built) return;
+    this.spots.setEnabled(shown && !this.covered);
+    this.game.canvas.style.cursor = '';
+    if (shown) this.scene.wake();
+    else this.scene.sleep();
   }
 
   /** Поверх комнаты открыт слой: она замирает и не тратит батарею; когда слой закрыт — оживает и камера отъезжает на место. */

@@ -1,15 +1,19 @@
 // Слои поверх комнаты: рабочий стол компьютера, окна, письмо. Закрываются крестиком, Esc и кнопкой «назад» в браузере и на телефоне.
+// Кроме слоёв бывают «шаги» — режимы самой комнаты (квартира с человечками): окна у них нет, но «назад» возвращает из них так же.
 export interface Layer {
   readonly el: HTMLElement;
   readonly closed: boolean;
   close(): void;
 }
-interface Entry extends Layer { closed: boolean; onClose?: () => void; opener: Element | null }
+interface Entry extends Layer { closed: boolean; onClose?: () => void; opener: Element | null; step?: boolean }
 
 const host = document.getElementById('ui')!;
 const stack: Entry[] = [];
 const watchers = new Set<(count: number) => void>();
-const notify = (): void => { for (const fn of watchers) fn(stack.length); };
+const notify = (): void => {   // шаги комнату не закрывают — считаем только настоящие слои
+  const count = stack.filter(entry => !entry.step).length;
+  for (const fn of watchers) fn(count);
+};
 
 function drop(): void {
   const entry = stack.pop();
@@ -27,9 +31,10 @@ addEventListener('popstate', e => {
   while (stack.length > depth) drop();
 });
 addEventListener('keydown', e => {
-  if (e.key !== 'Escape' || e.defaultPrevented || !stack.length || document.querySelector('.modal')) return;
+  const top = stack[stack.length - 1];
+  if (e.key !== 'Escape' || e.defaultPrevented || !top || top.step || document.querySelector('.modal')) return;
   e.preventDefault();
-  stack[stack.length - 1].close();
+  top.close();
 });
 
 export function openLayer(className: string, options: { hash?: string; label?: string; onClose?: () => void } = {}): Layer {
@@ -46,6 +51,17 @@ export function openLayer(className: string, options: { hash?: string; label?: s
   stack.push(entry);
   history.pushState({ layers: stack.length }, '', options.hash ? '#' + options.hash : location.href);
   notify();
+  return entry;
+}
+
+/** Шаг истории без окна: режим самой комнаты. Кнопка «назад» (и close()) выходит из него — тогда вызывается onClose. */
+export function openStep(hash: string, onClose: () => void): Layer {
+  const entry: Entry = {
+    el: document.createElement('span'), closed: false, onClose, opener: null, step: true,   // el в страницу не вставляется: он нужен лишь затем, чтобы шаг был устроен как слой
+    close() { const i = stack.indexOf(entry); if (i >= 0) history.go(i - stack.length); },
+  };
+  stack.push(entry);
+  history.pushState({ layers: stack.length }, '', '#' + hash);
   return entry;
 }
 

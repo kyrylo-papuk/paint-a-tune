@@ -12,6 +12,7 @@ addText({
     logout: '退出这台设备', photos: '🖼 我们的照片',
     close: '关闭', backToRoom: '回到小屋', loading: '加载中……', loadFailed: '没打开，请检查网络后再试一次',
     computer: '电脑', desktopOff: '⏻ 回到小屋', roomHint: '点一点房间里发光的东西 ✨', dragHint: '← 拖动看看房间 →',
+    homeEnter: '回家走走',
   },
   en: {
     brand: 'Our Little Palace', roomTitle: 'Our little room',
@@ -23,5 +24,6 @@ addText({
     logout: 'Log out on this device', photos: '🖼 Our photos',
     close: 'Close', backToRoom: 'Back to the room', loading: 'Loading…', loadFailed: "Couldn't open it. Check your connection and try again",
     computer: 'Computer', desktopOff: '⏻ Back to the room', roomHint: 'Tap the glowing things in the room ✨', dragHint: '← drag to look around →',
+    homeEnter: 'Walk around home',
   },
 });

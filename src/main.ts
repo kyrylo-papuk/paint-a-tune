@@ -11,9 +11,10 @@ import { onLayers, takeStartHash } from './ui/layers';
 import { askPassword, askWho } from './ui/modals';
 import { openApp } from './ui/window';
 
-/** Открыть то, на что нажали в комнате или что указано в адресе: компьютер, приложение на нём, вещь со стены или наши фото. */
+/** Открыть то, на что нажали в комнате или что указано в адресе: компьютер, приложение на нём, вещь со стены, наши фото или квартиру. */
 function open(what: string): void {
   if (store.locked) return;   // пока не введён пароль, в комнате ничего не открывается
+  if (what === 'home') return void game.then(room => room.enterHome());
   if (what === 'desktop') return openDesktop();
   if (what === 'photos') return openPhotoManager();
   if (!isAppId(what)) return;
@@ -27,10 +28,11 @@ mountHud();
 let covered = false;
 let cover = (on: boolean): void => { covered = on; };
 onLayers(count => cover(count > 0));
-void import('./game').then(({ startRoom }) => {
+const game = import('./game').then(({ startRoom }) => {
   const room = startRoom(open);
   cover = on => room.setCovered(on);
   if (covered) cover(true);
+  return room;
 });
 
 if (store.locked) askPassword();

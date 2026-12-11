@@ -9,21 +9,26 @@ export type Data = Record<string, any>;
 export type PhotoMap = Record<string, string>;
 type Listener = (data: Data) => void;
 type PhotoListener = (photos: PhotoMap) => void;
+type Watcher = (value: unknown) => void;
 
 interface Backend {
   set(path: string, value: unknown): Promise<void>;
   update(path: string, values: Record<string, unknown>): Promise<void>;
   once(path: string): Promise<unknown>;
+  watch(path: string, fn: Watcher): () => void;
+  onLeave(path: string, value: unknown): void;
 }
 
-const SPACE_KEY = 'courtyard-key', LOCAL_KEY = 'courtyard-data', BLOB_KEY = 'courtyard-blob-';
+const SPACE_KEY = 'courtyard-key', LOCAL_KEY = 'courtyard-data', BLOB_KEY = 'courtyard-blob-', LIVE_KEY = 'courtyard-live-';
 /** Ветки раздела, которые держим синхронными. Тяжёлые картинки (blobs) сюда не входят: они читаются по одной, когда нужны. */
 const BRANCHES = ['notes', 'seeded', 'tiers', 'tunes', 'letters', 'halves', 'photos'] as const;
+/** Живые ветки: меняются много раз в минуту (кто где ходит по квартире). За ними следят через watch, а не on — остальным частям сайта они не мешают. */
+const LIVE = ['home'];
 
 const online = !!firebaseConfig && devParam('offline') === null;
 const space = online ? read(SPACE_KEY) : null;
 
-let data: Data = {}, photos: PhotoMap = {}, loaded = false, synced = false, queued = false;
+let data: Data = {}, photos: PhotoMap = {}, loaded = false, synced = false, queued = false, skew = 0;
 const listeners = new Set<Listener>(), photoListeners = new Set<PhotoListener>(), blobs = new Map<string, string>();
 
 const guard = (fn: () => void): void => { try { fn(); } catch (err) { console.warn(err); } }; // ошибка одного подписчика не мешает остальным
@@ -76,20 +81,87 @@ function localBackend(): Backend {
     data = rest;
     apply('photos', nextPhotos ?? null);
   };
+  // живые ветки лежат отдельными записями: они переписываются часто, и тянуть ради них всё остальное (с фотографиями) незачем
+  const live = new Map<string, unknown>(), watchers = new Set<{ path: string; fn: Watcher }>(), leaving = new Map<string, unknown>();
+  const branchOf = (path: string): string => path.split('/')[0];
+  const liveLoad = (branch: string): void => {
+    try { live.set(branch, JSON.parse(read(LIVE_KEY + branch) ?? 'null')); } catch { live.set(branch, null); }
+  };
+  const at = (path: string): unknown => {
+    let node = live.get(branchOf(path)) as Data | null | undefined;
+    for (const key of path.split('/').slice(1)) node = node && typeof node === 'object' ? node[key] : undefined;
+    return node ?? null;
+  };
+  const tell = (branch: string): void => {
+    for (const w of [...watchers]) if (branchOf(w.path) === branch) guard(() => w.fn(at(w.path)));
+  };
+  const putLive = (path: string, value: unknown): void => {
+    const [branch, ...keys] = path.split('/');
+    if (!keys.length) { live.set(branch, value === null ? null : structuredClone(value)); return; }
+    const root: Data = (live.get(branch) as Data | null) ?? {};
+    const last = keys.pop()!;
+    let node = root;
+    for (const key of keys) {
+      if (!node[key] || typeof node[key] !== 'object') {
+        if (value === null) return;
+        node[key] = {};
+      }
+      node = node[key];
+    }
+    if (value === null) delete node[last]; else node[last] = structuredClone(value);
+    live.set(branch, root);
+  };
+  const saveLive = (branch: string): void => { write(LIVE_KEY + branch, JSON.stringify(live.get(branch) ?? null)); tell(branch); };
+  /** Изменить живую ветку. Она пишется целиком, поэтому сначала перечитываем: второе окно могло только что её поменять, и мы затёрли бы его запись своей старой копией. */
+  const editLive = (branch: string, work: () => void): void => {
+    liveLoad(branch);
+    work();
+    saveLive(branch);
+  };
+  const isLive = (path: string): boolean => LIVE.includes(branchOf(path));
+  for (const branch of LIVE) liveLoad(branch);
+
   load();
-  addEventListener('storage', e => { if (e.key === LOCAL_KEY) { load(); emit(); } }); // другие вкладки
+  addEventListener('storage', e => { // другие вкладки
+    if (e.key === LOCAL_KEY) { load(); emit(); }
+    else if (e.key?.startsWith(LIVE_KEY)) { const branch = e.key.slice(LIVE_KEY.length); liveLoad(branch); tell(branch); }
+  });
+  addEventListener('pagehide', () => { // без сервера «связь пропала» — это закрытая вкладка
+    const branches = new Set([...leaving.keys()].map(branchOf));
+    for (const branch of branches) liveLoad(branch);
+    for (const [path, value] of leaving) putLive(path, value);
+    for (const branch of branches) write(LIVE_KEY + branch, JSON.stringify(live.get(branch) ?? null));
+  });
   emit();
   return {
-    async set(path, value) { put(path, value); save(); },
-    async update(path, values) { for (const [key, value] of Object.entries(values)) put(`${path}/${key}`, value); save(); },
+    async set(path, value) {
+      if (isLive(path)) return editLive(branchOf(path), () => putLive(path, value));
+      put(path, value);
+      save();
+    },
+    async update(path, values) {
+      if (isLive(path)) return editLive(branchOf(path), () => { for (const [key, value] of Object.entries(values)) putLive(`${path}/${key}`, value); });
+      for (const [key, value] of Object.entries(values)) put(`${path}/${key}`, value);
+      save();
+    },
     async once(path) { return path.startsWith('blobs/') ? read(BLOB_KEY + path.slice(6)) : null; },
+    watch(path, fn) {
+      const w = { path, fn };
+      watchers.add(w);
+      guard(() => fn(at(path)));
+      return () => { watchers.delete(w); };
+    },
+    onLeave(path, value) { leaving.set(path, value); },   // повторная просьба про тот же путь заменяет прежнюю
   };
 }
 
 // ---------- Firebase ----------
 async function firebaseBackend(name: string): Promise<Backend> {
   const [{ initializeApp }, db] = await Promise.all([import('firebase/app'), import('firebase/database')]);
-  const root = db.ref(db.getDatabase(initializeApp(firebaseConfig!)), 'spaces/' + name);
+  const base = db.getDatabase(initializeApp(firebaseConfig!));
+  const root = db.ref(base, 'spaces/' + name);
+  // часы у телефонов расходятся; сервер сообщает поправку, и «сейчас» у обоих становится одним и тем же
+  db.onValue(db.ref(base, '.info/serverTimeOffset'), snap => { skew = Number(snap.val()) || 0; });
   const waiting = new Set<string>(BRANCHES);
   await Promise.race([
     new Promise<void>((ok, fail) => {
@@ -110,6 +182,8 @@ async function firebaseBackend(name: string): Promise<Backend> {
     set: (path, value) => db.set(db.child(root, path), value),
     update: (path, values) => db.update(db.child(root, path), values),
     once: async path => (await db.get(db.child(root, path))).val(),
+    watch: (path, fn) => db.onValue(db.child(root, path), snap => guard(() => fn(snap.val())), err => console.warn(err)),
+    onLeave: (path, value) => { db.onDisconnect(db.child(root, path)).set(value).catch(err => console.warn(err)); },
   };
 }
 
@@ -143,6 +217,17 @@ export const store = {
   },
   set: (path: string, value: unknown): Promise<void> => backend.then(b => b.set(path, value)),
   update: (path: string, values: Record<string, unknown>): Promise<void> => backend.then(b => b.update(path, values)),
+
+  /** Живые данные по пути (например «home»): значение приходит сразу и при каждом изменении, от нас и от второго устройства. Возвращает отписку. */
+  watch(path: string, fn: Watcher): () => void {
+    let off = (): void => {}, gone = false;
+    void backend.then(b => { if (!gone) off = b.watch(path, fn); });
+    return () => { gone = true; off(); };
+  },
+  /** Что записать по пути, когда это устройство пропадёт: закроют вкладку или оборвётся связь. */
+  onLeave(path: string, value: unknown): void { void backend.then(b => b.onLeave(path, value)); },
+  /** Текущее время по часам сервера — одинаковое на обоих устройствах, даже если их собственные часы расходятся. */
+  now: (): number => Date.now() + skew,
 
   /** Наши общие фотографии (ключ → data URL). Вызывается сразу и при каждом изменении. Возвращает отписку. */
   onPhotos(fn: PhotoListener): () => void {

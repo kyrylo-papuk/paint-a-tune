@@ -42,6 +42,9 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex]:fo
 .hud-btn:active { translate: 2px 2px; box-shadow: 1px 1px 0 rgba(0, 0, 0, .45); }
 .hud-btn:focus-visible { outline-color: #fff; }
 .hud > * { white-space: nowrap; }
+/* на самых узких телефонах название и длинное имя ужимаются с многоточием, а кнопка языка остаётся целой */
+.hud-brand, #hudWho { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#hudLang { flex: none; }
 @media (max-width: 600px) {
   .hud { gap: 6px; }
   .hud-sync { display: none; }

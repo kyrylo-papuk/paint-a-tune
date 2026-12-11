@@ -15,6 +15,8 @@ The room is alive: rain behind the glass, city windows going on and off, lamps b
 
 **Two halves** is a photo challenge for a couple living apart: each of us takes one half of a picture (half a heart, a kiss, a high five) and the site joins them into one.
 
+**Walk around home** (the button with our two faces in the bottom right corner of the room) steps out of the picture into a small top-down pixel apartment — kitchen, living room, bedroom — where the two of us are little characters. Each of us moves our own one from our own phone or computer: tap the floor or drag a finger to walk (arrows or WASD on a keyboard), tap the other one for a kiss, tap the bed to lie down — when both are in bed, they cuddle. The cat by the fireplace can be petted, and the desk opens the same computer desktop. When the other person is not online, their character lives on by itself: it sleeps when it is night where they are, otherwise wanders around, and a kiss left for it is passed on when they come back.
+
 ## Stack
 
 - **Vite + TypeScript** (strict) — build and types.
@@ -36,7 +38,12 @@ In development these address parameters help (they are ignored in the built site
 - `?offline` — keep data in this browser only, no password
 - `?as=a` or `?as=b` — be Kyrylo or Liu Wanqing
 - `?lang=en` or `?lang=zh`
-- `#desktop`, `#notes`, `#tier`, `#paint`, `#halves`, `#flowers`, `#letter` — open that part at once
+
+An address ending with `#desktop`, `#notes`, `#tier`, `#paint`, `#halves`, `#flowers`, `#letter` or `#home` opens that part at once (on the built site too, once the password has been entered).
+
+To try the apartment for two on one computer, open `?offline&as=a#home` in one window and `?offline&as=b#home` in another.
+
+`npm run check:home` (with `npm run dev` running) plays through the apartment in headless Chrome — alone, and as two windows, one of them a phone — and reports what works. It needs Chrome installed; set `CHROME` to its path if it is not in the usual place, and `CHECK_URL` to test another address.
 
 ## Layout
 
@@ -54,13 +61,21 @@ src/
     hotspots.ts         clickable things: glow, spark, label chip
     rooms/bedroom.ts    our room: where things are and what lives in it
     fx/                 rain, city lights, lamp glow, steam, hearts, the mouse
+    home/               the apartment: a second scene with the two of us walking around
+      HomeScene.ts      input, walking, kisses, the bed, the other one's life when they are away
+      Actor.ts, path.ts one character; finding a way around the furniture
+      link.ts           what the two devices tell each other (the live `home` branch)
+      ui.ts             the buttons above the game: who is home, kiss, bed, emotes
+      home.json         made by tools/home_build.py: where one can walk, where things are, the light
   desktop/              the computer's desktop: wallpaper, icons, clocks
   apps/                 notes, tier, paint, halves, flowers, letter — one folder each
     registry.ts         the list of apps: where each one lives and how its window looks
   features/photos/      our shared photos: manager and the collage behind the notes
   assets/room/          the room picture and its layers
+  assets/home/          the apartment picture, the two characters, small pictures (all made by tools/)
 art/                    master pictures the layers are made from
-tools/                  scripts that prepare the art, and a screenshot tool
+  packs/                third-party pixel art the apartment is built from (CC0, see CREDITS.md there)
+tools/                  scripts that prepare the art, a screenshot tool, and checks/ that play through the apartment
 public/                 favicon and redirects from the old page addresses
 ```
 
@@ -84,12 +99,27 @@ python tools/room_layers.py    # background, the window's foreground layer, city
 python tools/wall_items.py     # the card and the envelope on the wall; prints their coordinates
 ```
 
+### Rebuild the apartment art
+
+The apartment is put together from the tiles in `art/packs/` by two scripts (Python with Pillow and NumPy). Furniture, walls, lamps and their light, and the places things happen at are all described in the first one:
+
+```bash
+python tools/home_build.py     # the apartment picture with baked light, things drawn above the characters, home.json
+python tools/chibi_build.py    # the two of us, the cat, emote bubbles, button icons
+```
+
+Give either script a folder as an argument to also get enlarged check pictures there.
+
 ## Data and privacy
 
 - The site asks for a password once per device. The password is never stored or sent: its hash names the space in the database where our data lives.
 - Without Firebase keys in `src/config.ts`, everything stays in the browser of one device.
 - **Letters and personal photos are not in this repository.** They live in the database behind the password. `private/` (letter drafts) and `img/` are git-ignored.
-- Database branches: `notes`, `seeded`, `tiers`, `tunes`, `letters`, `halves`, `photos`, `blobs`, `meta`.
+- Database branches: `notes`, `seeded`, `tiers`, `tunes`, `letters`, `halves`, `photos`, `blobs`, `meta`, and `home` — the live one for the apartment (where each of us is going, who is home right now, kisses). Only the destination is written, a few records a minute; each device draws the walk itself.
+
+## Credits
+
+The apartment's tiles and the base of the characters, the cat and the emote bubbles come from two CC0 pixel-art packs: "Zelda-like tilesets and sprites" by ArMM1998 and "Ninja Adventure" by Pixel-Boy and AAA. Details and links are in `art/packs/CREDITS.md`.
 
 ## Deploy
 

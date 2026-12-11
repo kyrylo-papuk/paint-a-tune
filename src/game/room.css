@@ -33,6 +33,26 @@
 .room-hint { position: absolute; left: 50%; bottom: calc(22px + var(--safe-bottom)); max-width: calc(100% - 32px); margin: 0; padding: 8px 14px; border: 2px solid var(--cream); background: var(--plate); color: var(--cream); box-shadow: 3px 3px 0 rgba(0, 0, 0, .45); font-size: 14px; text-align: center; translate: -50% 0; pointer-events: none; transition: opacity .5s, translate .5s; animation: layerIn .5s .8s both; }
 .room-hint.is-gone { opacity: 0; translate: -50% 12px; }
 
+/* «дверь» в квартиру: мы двое в углу комнаты — нажми, и выйдешь из картинки в дом, где мы ходим сами */
+.mode-btn { position: absolute; right: calc(14px + var(--safe-right)); bottom: calc(16px + var(--safe-bottom)); display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 5px 13px 5px 8px; border: 2px solid var(--cream); border-radius: 0; background: var(--plate); color: var(--cream); box-shadow: 3px 3px 0 rgba(0, 0, 0, .45); font: 14px/1.2 var(--body-font); white-space: nowrap; -webkit-tap-highlight-color: transparent; animation: chipBob 2.6s ease-in-out infinite; }
+.mode-btn:hover { background: #3a2f78; }
+.mode-btn:active { translate: 2px 2px; box-shadow: 1px 1px 0 rgba(0, 0, 0, .45); }
+.mode-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.mode-btn.is-busy { opacity: .6; pointer-events: none; }
+.mode-faces { display: flex; }
+/* лица — первый кадр листа человечка, увеличенный вдвое без сглаживания */
+.mode-faces i { width: 32px; height: 26px; background-repeat: no-repeat; background-size: 160px 128px; image-rendering: pixelated; }
+.mode-faces i + i { margin-left: -6px; }
+/* занавес на время смены вида и фон квартиры: темнота за её стенами */
+.mode-veil { position: absolute; inset: 0; background: #201729; opacity: 0; pointer-events: none; transition: opacity .2s; }
+#game.is-veiled .mode-veil { opacity: 1; pointer-events: auto; }
+#game.is-home { background: #201729; }
+#game.is-home::before, #game.is-home .mode-btn, #game.is-home .room-hint, #game.is-home .room-chips { display: none; }
+#game.is-home canvas { cursor: default; }
+/* подсказка комнаты стоит над «дверью», а не под ней */
+.room-hint { bottom: calc(76px + var(--safe-bottom)); }
+
 @media (prefers-reduced-motion: reduce) {
-  .chip-in, #game::after { animation: none; }
+  .chip-in, #game::after, .mode-btn { animation: none; }
+  .mode-veil { transition: none; }
 }
