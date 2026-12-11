@@ -1,0 +1,58 @@
+/* Комната: холст игры и то, что лежит прямо на нём, — подписи вещей и подсказка */
+
+/* пока игра грузится и когда комната отдалена и не закрывает весь экран — за ней размытая копия той же картинки */
+#game::before { content: ""; position: absolute; inset: -40px; background: url("../assets/room/room-night.webp") 66% 48% / cover no-repeat; filter: blur(22px) brightness(.62) saturate(1.1); }
+#game canvas { position: relative; opacity: 0; transition: opacity .7s ease-out; cursor: grab; }
+#game.is-live canvas { opacity: 1; }
+#game::after { content: "✦"; position: absolute; left: 50%; top: 50%; translate: -50% -50%; color: var(--cream); font-size: 26px; animation: roomWait 1.4s ease-in-out infinite; }
+#game.is-live::after { display: none; }
+@keyframes roomWait { 50% { opacity: .25; scale: .7; } }
+
+.room-chips { position: absolute; inset: 0; overflow: hidden; pointer-events: none; transition: opacity .25s; }
+.room-chips.is-off { opacity: 0; }
+.chip { position: absolute; left: 0; top: 0; padding: 0 0 9px; border: 0; background: none; color: var(--cream); pointer-events: auto; will-change: transform; -webkit-tap-highlight-color: transparent; }
+.chip-in { position: relative; display: flex; align-items: center; gap: 6px; padding: 5px 10px 6px; border: 2px solid var(--cream); background: var(--plate); box-shadow: 3px 3px 0 rgba(0, 0, 0, .45); font: 13px/1.2 var(--body-font); white-space: nowrap; animation: chipBob 2.6s ease-in-out infinite; transition: background .15s, scale .15s; }
+/* хвостик подписи показывает на вещь */
+.chip-in::after { content: ""; position: absolute; left: 50%; top: 100%; width: 8px; height: 8px; margin: -3px 0 0 -4px; border: solid var(--cream); border-width: 0 2px 2px 0; background: #1b1938; rotate: 45deg; }
+.chip-ico { font-size: 15px; }
+.chip:hover .chip-in, .chip.is-hot .chip-in { background: #3a2f78; scale: 1.06; }
+.chip:active .chip-in { translate: 2px 2px; box-shadow: 1px 1px 0 rgba(0, 0, 0, .45); }
+.chip:focus-visible { outline: none; }
+.chip:focus-visible .chip-in { outline: 2px solid #fff; outline-offset: 2px; }
+@keyframes chipBob { 50% { translate: 0 -3px; } }
+
+/* вещь за краем экрана: подпись прижата к краю и зовёт стрелкой */
+.chip[data-side]:not([data-side=""]) .chip-in { border-style: dashed; background: rgba(22, 20, 48, .92); }
+.chip[data-side]:not([data-side=""]) .chip-in::after { display: none; }
+.chip[data-side="left"] .chip-in::before { content: "◂"; }
+.chip[data-side="right"] .chip-in { flex-direction: row-reverse; }
+.chip[data-side="right"] .chip-in::before { content: "▸"; }
+.chip[data-side="up"] .chip-in::before { content: "▴"; }
+.chip[data-side="down"] .chip-in::before { content: "▾"; }
+
+.room-hint { position: absolute; left: 50%; bottom: calc(22px + var(--safe-bottom)); max-width: calc(100% - 32px); margin: 0; padding: 8px 14px; border: 2px solid var(--cream); background: var(--plate); color: var(--cream); box-shadow: 3px 3px 0 rgba(0, 0, 0, .45); font-size: 14px; text-align: center; translate: -50% 0; pointer-events: none; transition: opacity .5s, translate .5s; animation: layerIn .5s .8s both; }
+.room-hint.is-gone { opacity: 0; translate: -50% 12px; }
+
+/* «дверь» в квартиру: мы двое в углу комнаты — нажми, и выйдешь из картинки в дом, где мы ходим сами */
+.mode-btn { position: absolute; right: calc(14px + var(--safe-right)); bottom: calc(16px + var(--safe-bottom)); display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 5px 13px 5px 8px; border: 2px solid var(--cream); border-radius: 0; background: var(--plate); color: var(--cream); box-shadow: 3px 3px 0 rgba(0, 0, 0, .45); font: 14px/1.2 var(--body-font); white-space: nowrap; -webkit-tap-highlight-color: transparent; animation: chipBob 2.6s ease-in-out infinite; }
+.mode-btn:hover { background: #3a2f78; }
+.mode-btn:active { translate: 2px 2px; box-shadow: 1px 1px 0 rgba(0, 0, 0, .45); }
+.mode-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.mode-btn.is-busy { opacity: .6; pointer-events: none; }
+.mode-faces { display: flex; }
+/* лица — первый кадр листа человечка, увеличенный вдвое без сглаживания */
+.mode-faces i { width: 32px; height: 26px; background-repeat: no-repeat; background-size: 160px 128px; image-rendering: pixelated; }
+.mode-faces i + i { margin-left: -6px; }
+/* занавес на время смены вида и фон квартиры: темнота за её стенами */
+.mode-veil { position: absolute; inset: 0; background: #201729; opacity: 0; pointer-events: none; transition: opacity .2s; }
+#game.is-veiled .mode-veil { opacity: 1; pointer-events: auto; }
+#game.is-home { background: #201729; }
+#game.is-home::before, #game.is-home .mode-btn, #game.is-home .room-hint, #game.is-home .room-chips { display: none; }
+#game.is-home canvas { cursor: default; }
+/* подсказка комнаты стоит над «дверью», а не под ней */
+.room-hint { bottom: calc(76px + var(--safe-bottom)); }
+
+@media (prefers-reduced-motion: reduce) {
+  .chip-in, #game::after, .mode-btn { animation: none; }
+  .mode-veil { transition: none; }
+}

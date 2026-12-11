@@ -1,25 +1,128 @@
 # Our Little Palace · 小小紫禁城
 
-A small site for two people, Chinese by default with an English toggle. Six pages:
+A private little site for two people. Chinese by default, with an English toggle.
 
-- **Notes** (`index.html`) — sticky notes over a collage of our photos. Each note has a big title and small text, its own note and text color. Answer under any note in one of 5 colors.
-- **Tier list** (`tier.html`) — drag 30 activities (camping, tea ceremony, pottery…) into 5 tiers: LOVE IT / Like it / Don't mind / If you want / NO. Press Match when everything is placed. Open your partner's list side by side, add your own cards.
-- **Paint a tune** (`paint.html`) — paint tiles on a grid and hear them play as handpan or xylophone.
-- **For my little mouse** (`flowers.html`) — two eras on one page, dedicated to 刘晚晴. *Now*: a Christmas tree written in letters (`tree.js`) — a rotating 3D point cloud drawn on a character grid; sparks spiral in and settle into the tree, then come a garland, lights, a star and presents. The scene fills any screen. Drag to spin it; tap a present and hearts and our photos fly out of it. *Then* (the timeline switch at the top rewinds to it): the animated bouquet of pink roses and white plumerias beneath a starry sky.
-- **A letter for my little mouse** (`letter.html`) — two letters on one page. *Now*: the winter letter on a sheet of paper whose corner a bunny is nibbling, over a drawn snowy town — the left half Chinese (pagoda, palace hall), the right half Ukrainian (khatas, a wooden church) — with two snowmen holding hands on the bridge between them and a little dragon in the sky (`winter.js`). *Then*: the first letter on rice paper among floating lanterns. The letters' text lives in the password-protected database, not in the repo; the author gets a "write the letter" button under the winter letter.
-- **Our little room** (`room.html`) — an illustrated lo-fi room on a rainy night (`art/room-night.webp`): a wide window with city lights, the two of us on the bed — he with his laptop, she asleep on his chest — warm lanterns, a desk, a wardrobe, a puppy rug. `room.js` brings the picture to life on a transparent canvas above it: rain behind the glass, twinkling city windows, breathing lamp glow, the laptop's light, steam over the mugs, stars on the monitor and floating hearts. Wide screens show the whole picture; narrow ones fit it by height and let you drag to look around. Small reusable pixel models of us live in `pixel/people.js` (preview: `pixel/index.html`).
+The whole site is **one room**: an illustrated lo-fi bedroom on a rainy night that fills the screen. Things in the room open everything else:
 
-No passwords: on first visit each person picks who they are (names live in `config.js`).
+| In the room | Opens |
+|---|---|
+| The computer on the desk | A desktop with **Notes**, **Tier list**, **Paint a tune** and the **Two halves** folder |
+| The Christmas card on the left wall | **For my little mouse** — a tree written in letters, and the older bouquet |
+| The envelope on the left wall | **A letter for my mouse** — the winter letter, and the older lantern letter |
+| The photo frames on the shelf | **Our photos** — the shared photos used across the site |
 
-## Sync between two devices
+The room is alive: rain behind the glass, city windows going on and off, lamps breathing, steam over the mugs, a little mouse running across the floor. Drag to look around, scroll or pinch to zoom, double-tap empty space to reset the view.
 
-Without setup, data stays in the browser of one device. To share it, create a free Firebase Realtime Database:
+**Two halves** is a photo challenge for a couple living apart: each of us takes one half of a picture (half a heart, a kiss, a high five) and the site joins them into one.
 
-1. https://console.firebase.google.com → Add project.
-2. Build → Realtime Database → Create database → Start in **test mode**.
-3. Rules tab → set `{ "rules": { ".read": true, ".write": true } }` → Publish (test mode rules expire after 30 days).
-4. Project settings → Your apps → Web app (`</>`) → copy `firebaseConfig`.
-5. Paste it into `config.js` as `firebase: { ... }` (it must include `databaseURL`) and push.
+**Walk around home** (the button with our two faces in the bottom right corner of the room) steps out of the picture into a small top-down pixel apartment — kitchen, living room, bedroom — where the two of us are little characters. Each of us moves our own one from our own phone or computer: tap the floor or drag a finger to walk (arrows or WASD on a keyboard), tap the other one for a kiss, tap the bed to lie down — when both are in bed, they cuddle. The cat by the fireplace can be petted, and the desk opens the same computer desktop. When the other person is not online, their character lives on by itself: it sleeps when it is night where they are, otherwise wanders around, and a kiss left for it is passed on when they come back.
 
-Anyone who knows the database URL can read and write it, so keep nothing secret there.
+## Stack
 
+- **Vite + TypeScript** (strict) — build and types.
+- **Phaser 4** — the room: scene, camera, particles, tweens, input. Chosen so that more rooms and moving characters can be added later.
+- **Firebase Realtime Database** — shared data, loaded lazily.
+- Plain DOM and CSS for everything that opens above the room. No UI framework.
+
+## Run it
+
+```bash
+npm install
+npm run dev        # http://127.0.0.1:5173
+npm run build      # type-check, then build into dist/
+npm run preview    # serve the built site
+```
+
+In development these address parameters help (they are ignored in the built site):
+
+- `?offline` — keep data in this browser only, no password
+- `?as=a` or `?as=b` — be Kyrylo or Liu Wanqing
+- `?lang=en` or `?lang=zh`
+
+An address ending with `#desktop`, `#notes`, `#tier`, `#paint`, `#halves`, `#flowers`, `#letter` or `#home` opens that part at once (on the built site too, once the password has been entered).
+
+To try the apartment for two on one computer, open `?offline&as=a#home` in one window and `?offline&as=b#home` in another.
+
+`npm run check:home` (with `npm run dev` running) plays through the apartment in headless Chrome — alone, and as two windows, one of them a phone — and reports what works. It needs Chrome installed; set `CHROME` to its path if it is not in the usual place, and `CHECK_URL` to test another address.
+
+## Layout
+
+```
+index.html              the only page: #game (the room) under #ui (everything else)
+src/
+  main.ts               entry: password gate, who am I, opens things the room asks for
+  config.ts             our names, time zones for the desktop clocks, Firebase keys
+  core/                 storage, i18n, session (who am I), store (the database)
+  ui/                   layers with back/Escape handling, app window, corner HUD, dialogs, base styles
+  game/                 the room (Phaser)
+    index.ts            starts the game
+    scenes/RoomScene.ts one scene for any room: picture, camera, hotspots, life
+    camera.ts           fit to screen, drag, zoom, fly to a thing and back
+    hotspots.ts         clickable things: glow, spark, label chip
+    rooms/bedroom.ts    our room: where things are and what lives in it
+    fx/                 rain, city lights, lamp glow, steam, hearts, the mouse
+    home/               the apartment: a second scene with the two of us walking around
+      HomeScene.ts      input, walking, kisses, the bed, the other one's life when they are away
+      Actor.ts, path.ts one character; finding a way around the furniture
+      link.ts           what the two devices tell each other (the live `home` branch)
+      ui.ts             the buttons above the game: who is home, kiss, bed, emotes
+      home.json         made by tools/home_build.py: where one can walk, where things are, the light
+  desktop/              the computer's desktop: wallpaper, icons, clocks
+  apps/                 notes, tier, paint, halves, flowers, letter — one folder each
+    registry.ts         the list of apps: where each one lives and how its window looks
+  features/photos/      our shared photos: manager and the collage behind the notes
+  assets/room/          the room picture and its layers
+  assets/home/          the apartment picture, the two characters, small pictures (all made by tools/)
+art/                    master pictures the layers are made from
+  packs/                third-party pixel art the apartment is built from (CC0, see CREDITS.md there)
+tools/                  scripts that prepare the art, a screenshot tool, and checks/ that play through the apartment
+public/                 favicon and redirects from the old page addresses
+```
+
+### Add an app
+
+1. Create `src/apps/<id>/index.ts` that exports `mount(root: HTMLElement): () => void`. Build all DOM inside `root`, scope CSS under `.app-<id>`, and return a function that removes every timer, listener and subscription.
+2. Add it to `src/apps/registry.ts`. `place: 'desktop'` puts an icon on the computer by itself; `place: 'wall'` needs a hotspot in the room.
+
+### Add a thing to the room, or a room
+
+- A clickable thing is one entry in `spots` in `src/game/rooms/bedroom.ts`: its outline on the picture, where the label goes, and what it opens.
+- A new room is a new file in `src/game/rooms/` exporting a `RoomDef`. `RoomScene` runs any room.
+
+### Rebuild the room art
+
+The room is one picture, `art/room-night.webp`. Three scripts turn it into what the game loads (Python with Pillow, NumPy and OpenCV):
+
+```bash
+python tools/clean_wall.py art/room-night.webp art/room-night-clean.png   # clear the photos off the left wall
+python tools/room_layers.py    # background, the window's foreground layer, city lights
+python tools/wall_items.py     # the card and the envelope on the wall; prints their coordinates
+```
+
+### Rebuild the apartment art
+
+The apartment is put together from the tiles in `art/packs/` by two scripts (Python with Pillow and NumPy). Furniture, walls, lamps and their light, and the places things happen at are all described in the first one:
+
+```bash
+python tools/home_build.py     # the apartment picture with baked light, things drawn above the characters, home.json
+python tools/chibi_build.py    # the two of us, the cat, emote bubbles, button icons
+```
+
+Give either script a folder as an argument to also get enlarged check pictures there.
+
+## Data and privacy
+
+- The site asks for a password once per device. The password is never stored or sent: its hash names the space in the database where our data lives.
+- Without Firebase keys in `src/config.ts`, everything stays in the browser of one device.
+- **Letters and personal photos are not in this repository.** They live in the database behind the password. `private/` (letter drafts) and `img/` are git-ignored.
+- Database branches: `notes`, `seeded`, `tiers`, `tunes`, `letters`, `halves`, `photos`, `blobs`, `meta`, and `home` — the live one for the apartment (where each of us is going, who is home right now, kisses). Only the destination is written, a few records a minute; each device draws the walk itself.
+
+## Credits
+
+The apartment's tiles and the base of the characters, the cat and the emote bubbles come from two CC0 pixel-art packs: "Zelda-like tilesets and sprites" by ArMM1998 and "Ninja Adventure" by Pixel-Boy and AAA. Details and links are in `art/packs/CREDITS.md`.
+
+## Deploy
+
+`.github/workflows/deploy.yml` builds the site and publishes `dist/` to GitHub Pages on every push to `main`.
+
+One-time setup in the repository: **Settings → Pages → Source → GitHub Actions**. Until that is switched, Pages would serve the unbuilt sources and show an empty page.

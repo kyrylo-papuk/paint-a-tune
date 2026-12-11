@@ -1,0 +1,10 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>小小紫禁城</title>
+<noscript><meta http-equiv="refresh" content="0; url=./#paint"></noscript>
+<script>
+  // старые ссылки на мелодии: paint.html#n=имя&g=рисунок — переводим в новый вид, чтобы подаренные мелодии открывались
+  var old = new URLSearchParams(location.hash.slice(1)), tune = old.get('g');
+  location.replace(tune ? './?tune=' + encodeURIComponent(tune) + '&name=' + encodeURIComponent(old.get('n') || '') + '#paint' : './#paint');
+</script>
+<a href="./#paint">小小紫禁城</a>

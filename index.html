@@ -2,46 +2,17 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>便签墙 · 小小紫禁城</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#120f24">
+  <title>我们的小屋 · 小小紫禁城</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&display=swap">
-  <link rel="stylesheet" href="common.css">
-  <link rel="stylesheet" href="notes.css">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Serif+SC:wght@400;500;600&display=swap">
 </head>
-<body data-page="notes" class="palace">
-  <main class="wall">
-    <header class="wall-head">
-      <div>
-        <h1 data-i18n="wallTitle">便签墙</h1>
-        <p data-i18n="wallSub"></p>
-      </div>
-      <button id="add" class="btn-red" data-i18n="newNote">＋ 新便签</button>
-    </header>
-    <div id="notes" class="notes"></div>
-    <p id="empty" class="empty" data-i18n="emptyWall" hidden></p>
-  </main>
-
-  <div id="editor" class="modal" hidden>
-    <form id="form" class="sheet">
-      <h2 id="editHead"></h2>
-      <div id="pv" class="note preview">
-        <input id="fTitle" class="n-title" data-i18n-ph="titlePh" maxlength="120" autocomplete="off">
-        <textarea id="fBody" class="n-body" data-i18n-ph="bodyPh" rows="5" maxlength="10000"></textarea>
-      </div>
-      <div class="row"><span data-i18n="noteColor"></span><div id="noteColors" class="swatches"></div></div>
-      <div class="row"><span data-i18n="textColor"></span><div id="textColors" class="swatches"></div></div>
-      <div class="actions">
-        <button type="button" id="cancel" class="btn-soft" data-i18n="cancel"></button>
-        <button type="submit" class="btn-red" data-i18n="save"></button>
-      </div>
-    </form>
-  </div>
-
-
-  <script src="config.js"></script>
-  <script src="common.js?v=room-1"></script>
-  <script src="bg.js"></script>
-  <script src="notes.js"></script>
+<body>
+  <div id="game"></div>
+  <div id="ui"></div>
+  <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

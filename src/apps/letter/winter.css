@@ -1,0 +1,152 @@
+/* зимнее письмо: рисованный городок за листом бумаги, снег, дракончик, зайчик грызёт уголок */
+.app-letter.era-winter {
+  --era-accent: #ffd27a;
+  background: linear-gradient(180deg, #131a3e 0%, #232b62 36%, #4b4284 60%, #93638f 80%, #e09a9c 100%);
+}
+.app-letter.era-winter .lanterns, .app-letter.era-lanterns .winter-scene, .app-letter.era-lanterns .w-snow-front { display: none; }
+.app-letter.era-lanterns { --era-accent: #f0a13a; }
+
+/* ---------- сцена: заполняет окно и стоит на месте, письмо прокручивается поверх ---------- */
+.app-letter .winter-scene { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.app-letter .winter-scene > * { position: absolute; }
+.app-letter .w-moon {
+  top: 21cqh;
+  left: 13cqw;
+  width: clamp(54px, 8cqw, 110px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 36%, #fffdf2, #ffe9b8 70%);
+  box-shadow: 0 0 60px 18px rgba(255, 233, 184, .35), 0 0 160px 60px rgba(255, 214, 160, .18);
+}
+.app-letter .w-hills { left: 0; bottom: 0; width: 100%; height: 56cqh; }
+.app-letter .w-town { bottom: clamp(22px, 5.5cqh, 58px); width: min(47cqw, 88cqh); }
+.app-letter .w-china { left: 0; }
+.app-letter .w-ukraine { right: 0; }
+.app-letter .w-ground { left: 0; bottom: 0; width: 100%; height: clamp(40px, 9.5cqh, 96px); }
+.app-letter .w-bridge { left: 50%; bottom: clamp(14px, 4cqh, 44px); width: clamp(200px, 27cqw, 440px); translate: -50% 0; }
+.app-letter .w-branch { top: 0; width: clamp(140px, 19cqw, 290px); animation: letter-sway 7s ease-in-out infinite alternate; }
+.app-letter .w-plum { left: 0; transform-origin: 0 0; }
+.app-letter .w-kalyna { right: 0; transform-origin: 100% 0; animation-delay: -3s; }
+.app-letter .dragon-sky { inset: 0; width: 100%; height: 100%; overflow: visible; }
+.app-letter .w-snow { inset: 0; width: 100%; height: 100%; }
+.app-letter .w-snow-front { position: absolute; inset: 0; z-index: 3; width: 100%; height: 100%; pointer-events: none; }
+
+.app-letter .w-lit { animation: letter-flicker 5s ease-in-out infinite; }
+.app-letter .smoke { transform-box: fill-box; transform-origin: center; animation: letter-smoke 4.5s linear infinite; }
+.app-letter .pair-heart { transform-box: fill-box; transform-origin: center; animation: letter-heartBeat 1.5s ease-in-out infinite; }
+.app-letter .d-eye { transform-box: fill-box; transform-origin: center; animation: letter-blink 4.6s infinite; }
+.app-letter .d-whisk { transform-box: fill-box; transform-origin: 0 50%; animation: letter-whisk 1.8s ease-in-out infinite alternate; }
+@keyframes letter-sway { from { rotate: -1.2deg; } to { rotate: 1.6deg; } }
+@keyframes letter-flicker { 0%, 100% { opacity: 1; } 45% { opacity: .78; } 55% { opacity: .95; } 70% { opacity: .7; } }
+@keyframes letter-smoke { from { opacity: 0; transform: translate(0, 0) scale(.5); } 15% { opacity: .75; } to { opacity: 0; transform: translate(16px, -64px) scale(2.2); } }
+@keyframes letter-heartBeat { 0%, 100% { scale: 1; } 18% { scale: 1.28; } 36% { scale: 1; } 54% { scale: 1.16; } }
+@keyframes letter-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+@keyframes letter-whisk { from { rotate: -7deg; } to { rotate: 8deg; } }
+
+/* ---------- страница ---------- */
+.app-letter.era-winter .letter-main { display: block; place-items: normal; min-height: 0; padding-top: calc(34px + var(--sky)); padding-bottom: 68cqh; overflow-x: clip; } /* внизу пусто — там виден городок и мост; clip — зайчик торчит за край листа и не должен давать прокрутку вбок */
+.app-letter.era-lanterns .letter-main { grid-template-rows: auto 1fr; } /* переключатель сверху, письмо по центру остального */
+.app-letter.era-lanterns .era-switch { justify-self: stretch; margin: -14px 0 18px; }
+.app-letter.era-winter .era-switch { margin: 0 auto clamp(64px, 12cqh, 120px); }
+.app-letter .era-btn { text-shadow: 0 1px 6px rgba(10, 12, 40, .6); }
+
+/* ---------- письмо ---------- */
+.app-letter .w-wrap { position: relative; z-index: 2; width: min(680px, 100%); margin: 0 auto; animation: letter-wFloat 8s ease-in-out infinite alternate; }
+@keyframes letter-wFloat { to { translate: 0 -8px; } }
+.app-letter .w-shadow { position: absolute; inset: 16px 8px -4px; border-radius: 14px; background: rgba(6, 8, 36, .6); filter: blur(26px); translate: 0 24px; }
+.app-letter .w-paper {
+  --red: #b3262e;
+  position: relative;
+  z-index: 1;
+  padding: 84px 68px 104px;
+  border-radius: 6px;
+  color: #33282b;
+  text-align: center;
+  background:
+    radial-gradient(circle at 18% 6%, rgba(255, 255, 255, .95), transparent 42%),
+    linear-gradient(180deg, #fdfcf8 0%, #f3f5fc 100%);
+  /* правый верхний угол отгрызен */
+  clip-path: polygon(0 0, calc(100% - 105.3px) 0, calc(100% - 105.9px) 8.3px, calc(100% - 104.2px) 16.5px, calc(100% - 100.9px) 24.2px, calc(100% - 95.6px) 31.1px, calc(100% - 88.7px) 36.7px, calc(100% - 83.8px) 42.7px, calc(100% - 82.5px) 50.6px, calc(100% - 79.9px) 58px, calc(100% - 76px) 64.9px, calc(100% - 71.1px) 71.1px, calc(100% - 64.9px) 76px, calc(100% - 58px) 79.9px, calc(100% - 50.6px) 82.5px, calc(100% - 42.7px) 83.8px, calc(100% - 36.7px) 88.7px, calc(100% - 31.1px) 95.6px, calc(100% - 24.2px) 100.9px, calc(100% - 16.5px) 104.2px, calc(100% - 8.3px) 105.9px, 100% 105.3px, 100% 100%, 0 100%);
+}
+/* поля письма: слева китайский меандр «回纹», справа украинская вышивка */
+.app-letter .w-edge { position: absolute; top: 34px; bottom: 26px; width: 14px; background-repeat: repeat-y; background-size: 14px 14px; opacity: .85; }
+.app-letter .w-edge-cn { left: 20px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14'%3E%3Cpath d='M1.5 13V1.5H12.5V10.5H4.500V4.500H9.500V7.500H7' fill='none' stroke='%23c23a3f' stroke-width='1.5'/%3E%3C/svg%3E"); }
+.app-letter .w-edge-ua { right: 20px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14'%3E%3Cpath d='M7 .5L13.5 7L7 13.5L.5 7Z' fill='%23c8323a'/%3E%3Cpath d='M7 4.200L9.800 7L7 9.800L4.200 7Z' fill='%23231c20'/%3E%3Cpath d='M0 0h2v2h-2zM12 0h2v2h-2zM0 12h2v2h-2zM12 12h2v2h-2z' fill='%23231c20'/%3E%3C/svg%3E"); }
+.app-letter .w-snowcap { position: absolute; top: 0; left: 0; width: 100%; height: 30px; }
+
+.app-letter .w-paper .eyebrow { margin: 0 0 12px; font-size: 13px; letter-spacing: .4em; color: #7a86ad; }
+.app-letter .w-paper h1 { margin: 0; font-family: var(--title-font); font-weight: 400; font-size: 52px; line-height: 1.2; color: var(--red); text-wrap: balance; text-shadow: 0 2px 0 rgba(120, 150, 220, .25); }
+.app-letter .w-sub { margin: 12px 0 0; font: italic 18px/1.5 Georgia, "Times New Roman", serif; color: #5a6b9a; }
+.app-letter .w-sub:empty { display: none; }
+.app-letter .w-divider { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 22px auto 34px; color: #7fa2e0; }
+.app-letter .w-divider span { width: 96px; height: 1px; background: linear-gradient(90deg, transparent, #9db6e6, transparent); }
+.app-letter .w-divider b { font-weight: 400; font-size: 18px; animation: letter-spin 14s linear infinite; }
+@keyframes letter-spin { to { rotate: 360deg; } }
+
+.app-letter .w-body { font-family: "Noto Serif SC", "Songti SC", "SimSun", Georgia, serif; font-size: 19px; line-height: 2.05; }
+.app-letter .w-body .stanza { margin: 0 0 28px; opacity: 0; translate: 0 16px; filter: blur(5px); transition: opacity 1.1s ease, translate 1.1s ease, filter 1.1s ease; }
+.app-letter .w-body .stanza.in { opacity: 1; translate: 0 0; filter: blur(0); } /* строфы проявляются, когда до них дочитали */
+.app-letter .w-body .line { display: block; }
+.app-letter .w-body .strong { margin-top: 40px; font-weight: 600; font-size: 1.1em; color: var(--red); }
+.app-letter .w-body .heart { margin: 6px 0 0; font-size: 34px; line-height: 1.3; animation: letter-heartBeat 1.5s ease-in-out infinite; }
+.app-letter .w-paper .sign { margin: 40px 0 0; font-family: var(--title-font); font-size: 30px; color: var(--red); text-align: right; }
+.app-letter .w-paper .seal { right: 84px; bottom: 30px; transform: none; }
+
+/* ---------- зайчик ---------- */
+.app-letter .bunny { position: absolute; z-index: 0; top: -58px; right: -26px; width: 132px; padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.app-letter .bunny:focus-visible { outline: 2px solid #ffd27a; outline-offset: -18px; border-radius: 50%; }
+.app-letter .bunny svg { display: block; width: 100%; overflow: visible; animation: letter-bob 1.9s ease-in-out infinite alternate; }
+.app-letter .bunny.boop { animation: letter-boop 1.2s ease; }
+.app-letter .b-ear, .app-letter .b-eye, .app-letter .b-mouth, .app-letter .b-scrap { transform-box: view-box; }
+.app-letter .b-ear-l { transform-origin: 50px 76px; animation: letter-earL 5.5s ease-in-out infinite; }
+.app-letter .b-ear-r { transform-origin: 90px 76px; animation: letter-earR 5.5s ease-in-out infinite; }
+.app-letter .b-eye { transform-origin: 70px 95px; animation: letter-blink 3.8s infinite; }
+.app-letter .b-mouth { transform-origin: 70px 112px; animation: letter-chew .34s ease-in-out infinite alternate; }
+.app-letter .b-scrap { transform-origin: 70px 116px; animation: letter-scrap .34s ease-in-out infinite alternate; }
+@keyframes letter-bob { to { translate: 0 -3px; } }
+@keyframes letter-earL { 0%, 78%, 100% { rotate: -9deg; } 84% { rotate: -20deg; } 90% { rotate: -5deg; } }
+@keyframes letter-earR { 0%, 60%, 100% { rotate: 10deg; } 66% { rotate: 24deg; } 72% { rotate: 6deg; } }
+@keyframes letter-chew { from { transform: translateY(0) scaleX(1); } to { transform: translateY(1.6px) scaleX(1.08); } }
+@keyframes letter-scrap { from { transform: rotate(-3deg); } to { transform: rotate(4deg) translateY(1.5px); } }
+@keyframes letter-boop { 0%, 100% { translate: 0 0; } 30%, 55% { translate: 0 86px; } 78% { translate: 0 -8px; } }
+
+.app-letter .paw { position: absolute; z-index: 2; width: 31px; height: 23px; border-radius: 50% 50% 46% 46%; background: #fff; box-shadow: inset 0 -4px 0 #dfe6f6, 0 3px 5px rgba(20, 20, 60, .28); }
+.app-letter .paw::before, .app-letter .paw::after { content: ""; position: absolute; bottom: 3px; width: 1.5px; height: 8px; border-radius: 1px; background: #cfd7ea; }
+.app-letter .paw::before { left: 10px; }
+.app-letter .paw::after { right: 10px; }
+.app-letter .paw-top { top: -10px; right: 110px; rotate: -6deg; }
+.app-letter .paw-side { top: 110px; right: -11px; rotate: 96deg; }
+.app-letter .crumb { position: absolute; z-index: 2; top: 72px; right: 44px; width: 6px; height: 5px; border-radius: 2px; background: #f6f1e3; box-shadow: 0 1px 1px rgba(20, 20, 60, .2); animation: letter-crumb 2.7s linear infinite; animation-delay: calc(var(--i) * -.9s); }
+@keyframes letter-crumb { from { opacity: 1; transform: translate(0, 0) rotate(0); } 80% { opacity: 1; } to { opacity: 0; transform: translate(var(--dx), 96px) rotate(260deg); } }
+.app-letter .bunny-heart { position: absolute; z-index: 3; top: -30px; right: 28px; color: #ff5d7a; font-size: 26px; text-shadow: 0 0 12px rgba(255, 93, 122, .7); pointer-events: none; animation: letter-heartUp 1.3s ease-out forwards; }
+@keyframes letter-heartUp { from { opacity: 0; transform: translateY(20px) scale(.4); } 30% { opacity: 1; } to { opacity: 0; transform: translateY(-70px) scale(1.3); } }
+
+/* ---------- написать письмо (видно только автору) ---------- */
+.app-letter .w-edit { position: relative; z-index: 2; display: block; margin: 34px auto 0; padding: 9px 18px; border: 1px solid rgba(255, 255, 255, .45); border-radius: 999px; background: rgba(16, 22, 60, .55); color: #fff; font-size: 14px; backdrop-filter: blur(6px); }
+.app-letter .w-edit.draft { border-color: #ffd27a; color: #ffe7b0; box-shadow: 0 0 22px rgba(255, 210, 122, .35); }
+.app-letter .w-editor { display: flex; flex-direction: column; gap: 12px; width: min(640px, 100%); max-height: calc(100cqh - 32px); padding: 24px; border-radius: 18px; background: var(--paper); color: var(--ink); font-family: var(--body-font); }
+.app-letter .w-editor h2 { margin: 0; font-family: var(--title-font); font-weight: 400; font-size: 30px; color: var(--palace); }
+.app-letter .w-editor input, .app-letter .w-editor textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); font: inherit; font-size: 16px; }
+.app-letter .w-editor textarea { flex: 1; min-height: 240px; line-height: 1.7; resize: vertical; }
+.app-letter .w-editor .hint { margin: 0; font-size: 13px; color: #7a6f66; }
+.app-letter .w-editor .actions { display: flex; justify-content: flex-end; gap: 10px; }
+
+@container (max-width: 700px) {
+  .app-letter .w-town { width: 60cqw; }
+  .app-letter .w-hills { height: 40cqh; }
+  .app-letter .w-moon { left: auto; right: 5cqw; top: calc(128px + var(--safe-top)); width: 74px; } /* между переключателем и зайчиком */
+  .app-letter .w-paper { padding: 112px 30px 108px; }
+  .app-letter .w-paper h1 { font-size: 36px; }
+  .app-letter .w-sub { font-size: 15px; }
+  .app-letter .w-body { font-size: 16.5px; line-height: 2; }
+  .app-letter .w-edge-cn { left: 9px; }
+  .app-letter .w-edge-ua { right: 9px; }
+  .app-letter .w-divider span { width: 60px; }
+  .app-letter .w-paper .sign { font-size: 24px; margin-right: 62px; }
+  .app-letter .w-paper .seal { right: 30px; bottom: 26px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-letter .w-wrap, .app-letter .w-branch, .app-letter .w-lit, .app-letter .smoke, .app-letter .pair-heart, .app-letter .d-eye, .app-letter .d-whisk, .app-letter .w-divider b, .app-letter .bunny svg, .app-letter .b-ear, .app-letter .b-eye, .app-letter .b-mouth, .app-letter .b-scrap, .app-letter .crumb, .app-letter .w-body .heart { animation: none; }
+  .app-letter .w-body .stanza { opacity: 1; translate: 0 0; filter: none; transition: none; }
+  .app-letter .crumb { display: none; }
+}
