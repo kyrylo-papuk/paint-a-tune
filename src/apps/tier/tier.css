@@ -1,0 +1,219 @@
+/* тир-лист: мой список слева, список партнёра открывается рядом справа */
+.app-tier {
+  container: tier / inline-size; /* раскладка зависит от ширины окна, а не экрана */
+  isolation: isolate; /* фон с частицами и фото остаётся внутри окна: над заливкой, под списками */
+  font-family: var(--body-font);
+  color: var(--ink);
+  background:
+    radial-gradient(ellipse at 18% 22%, rgba(255, 255, 255, .55), transparent 55%),
+    radial-gradient(ellipse at 82% 78%, rgba(226, 210, 255, .55), transparent 50%),
+    radial-gradient(ellipse at 70% 10%, rgba(255, 222, 238, .35), transparent 45%),
+    linear-gradient(165deg, #cfe7fb 0%, #a9d2f2 55%, #8fc0ea 100%);
+}
+.app-tier .tier-scroll { position: relative; z-index: 1; height: 100%; overflow: auto; }
+.app-tier .tier-page {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding-block: 28px 60px;
+  padding-left: max(16px, var(--safe-left));
+  padding-right: max(16px, var(--safe-right));
+}
+.app-tier .tier-head { margin-bottom: 22px; }
+.app-tier .tier-head h3 {
+  margin: 0;
+  font-family: var(--title-font);
+  font-weight: 400;
+  font-size: 56px;
+  line-height: 1;
+  color: var(--palace);
+}
+.app-tier .rules {
+  display: inline-block;
+  margin: 12px 0 0;
+  padding: 8px 14px;
+  border-left: 4px solid var(--gold);
+  border-radius: 0 10px 10px 0;
+  background: rgba(255, 255, 255, .7);
+  font-size: 15px;
+}
+
+.app-tier .boards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
+@container tier (min-width: 1000px) {
+  .app-tier .boards.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+
+.app-tier .board {
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, .86);
+  box-shadow: 0 10px 30px rgba(60, 30, 20, .15);
+}
+.app-tier .board-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 2px solid var(--gold);
+}
+.app-tier .board-head h4 {
+  margin: 0;
+  font-family: var(--title-font);
+  font-weight: 400;
+  font-size: 30px;
+  color: var(--palace);
+}
+.app-tier .acts { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* --- уровни --- */
+.app-tier .tier {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  border-bottom: 1px solid var(--line);
+}
+.app-tier .tier-label {
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  background: var(--tc);
+  color: var(--tt);
+  font-family: var(--title-font);
+  font-size: 22px;
+  line-height: 1.1;
+  text-align: center;
+}
+.app-tier .drop {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 6px;
+  min-height: 62px;
+  padding: 10px;
+  transition: background .12s;
+}
+.app-tier .drop.over { background: rgba(201, 162, 39, .18); }
+
+.app-tier .pool-wrap { padding: 12px 16px 16px; background: rgba(251, 246, 234, .75); }
+.app-tier .pool-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 14px;
+  color: #5d524b;
+}
+.app-tier .add-form { display: flex; gap: 6px; }
+.app-tier .add-form input {
+  width: 180px;
+  min-width: 0;
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  font: inherit;
+  font-size: 14px;
+}
+.app-tier .add-form .btn-soft { padding: 6px 14px; }
+.app-tier .pool {
+  min-height: 90px;
+  border: 2px dashed rgba(43, 35, 32, .2);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .6);
+}
+
+/* --- карточки --- */
+.app-tier .card {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  font-size: 14px;
+  white-space: nowrap;
+  box-shadow: 0 2px 0 rgba(43, 35, 32, .08);
+  -webkit-user-select: none; /* Safari без приставки не понимает — палец выделял бы текст вместо перетаскивания */
+  user-select: none;
+}
+/* touch-action: палец на карточке тащит её, а не прокручивает окно */
+.app-tier .mine .card { cursor: grab; touch-action: none; -webkit-touch-callout: none; }
+.app-tier .mine .card:hover { border-color: var(--gold); }
+.app-tier .card.dragging { opacity: .3; }
+.app-tier .card .x {
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: #9a8f86;
+  font-size: 12px;
+}
+.app-tier .card .x:hover { color: var(--palace); }
+/* копия карточки под пальцем: лежит в коробке окна поверх всего, сдвиг задаёт translate — наклон тогда вокруг её центра */
+.app-tier .ghost {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 50;
+  pointer-events: none;
+  rotate: 4deg;
+  box-shadow: 0 12px 24px rgba(60, 30, 20, .3);
+}
+
+.app-tier .their-note { margin: 0; padding: 12px 16px; font-size: 14px; color: #5d524b; }
+
+/* --- MATCH --- */
+.app-tier .match-card {
+  position: relative;
+  width: min(420px, 100%);
+  padding: 40px 28px 28px;
+  border-radius: 22px;
+  background: var(--paper);
+  border: 3px solid var(--gold);
+  text-align: center;
+  animation: tier-pop .45s cubic-bezier(.2, 1.6, .4, 1);
+}
+.app-tier .match-card h3 {
+  margin: 0;
+  font-family: var(--title-font);
+  font-weight: 400;
+  font-size: 64px;
+  line-height: 1;
+  color: var(--palace);
+}
+.app-tier .match-card p { margin: 12px 0 22px; font-size: 17px; }
+.app-tier .hearts { display: flex; justify-content: center; gap: 10px; margin-bottom: 14px; font-size: 30px; }
+.app-tier .hearts span { animation: tier-float 1.6s ease-in-out infinite; }
+.app-tier .hearts span:nth-child(2) { animation-delay: .2s; }
+.app-tier .hearts span:nth-child(3) { animation-delay: .4s; }
+.app-tier .hearts span:nth-child(4) { animation-delay: .6s; }
+.app-tier .hearts span:nth-child(5) { animation-delay: .8s; }
+@keyframes tier-pop { from { transform: scale(.6); opacity: 0; } }
+@keyframes tier-float { 50% { transform: translateY(-10px); } }
+
+.app-tier .toast {
+  position: absolute;
+  left: 50%;
+  bottom: max(24px, var(--safe-bottom));
+  z-index: 45;
+  translate: -50% 0;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 14px;
+  pointer-events: none;
+}
+
+@container tier (max-width: 560px) {
+  .app-tier .tier-head h3 { font-size: 44px; }
+  .app-tier .tier { grid-template-columns: 76px minmax(0, 1fr); }
+  .app-tier .tier-label { font-size: 17px; }
+  .app-tier .add-form input { width: 140px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-tier .match-card, .app-tier .hearts span { animation: none; }
+}

@@ -1,0 +1,611 @@
+/* «Две половинки»: страница альбома, куда вклеивают фото, — тёплая бумага, дворцовый красный, золотые уголки */
+.app-halves {
+  container: halves / size; /* раскладка зависит от размера окна, а не экрана: окно в комнате меньше него */
+  --pad: 24px;
+  --muted: #6b5f57;
+  --card: #fffdf7;
+  color: var(--ink);
+  font: 15px/1.5 var(--body-font);
+  -webkit-tap-highlight-color: transparent;
+}
+.app-halves button:disabled { opacity: .55; cursor: default; }
+.app-halves .btn-red:disabled { filter: none; transform: none; box-shadow: 0 3px 0 #6e1c1d; }
+
+/* ---------- список ---------- */
+.app-halves .hv-scroll {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background:
+    radial-gradient(ellipse at 8% 0%, rgba(255, 233, 196, .75), transparent 55%),
+    radial-gradient(ellipse at 100% 100%, rgba(158, 42, 43, .07), transparent 50%),
+    var(--paper);
+}
+.app-halves .hv-page {
+  min-height: 100%;
+  padding-block: 26px calc(44px + var(--safe-bottom));
+  padding-left: max(var(--pad), var(--safe-left), (100% - 1180px) / 2);
+  padding-right: max(var(--pad), var(--safe-right), (100% - 1180px) / 2);
+  background: radial-gradient(rgba(43, 35, 32, .06) 1px, transparent 1.6px) 0 0 / 22px 22px; /* точки, как в блокноте */
+}
+.app-halves .hv-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px 24px;
+  margin-bottom: 32px;
+}
+.app-halves .hv-intro {
+  margin: 0;
+  color: var(--palace);
+  font: 400 clamp(25px, 3.1cqw, 36px)/1.25 var(--title-font);
+  text-wrap: balance;
+}
+.app-halves .hv-sub { max-width: 46em; margin: 8px 0 0; color: var(--muted); font-size: 14.5px; line-height: 1.6; }
+.app-halves .hv-count {
+  margin: 0;
+  padding: 5px 13px;
+  border: 1px solid rgba(201, 162, 39, .7);
+  border-radius: 999px;
+  background: rgba(201, 162, 39, .12);
+  color: #7d6412;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.app-halves .hv-note { margin: 0; padding: 40px 0; color: #7a6f66; text-align: center; }
+.app-halves .hv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 34px 26px;
+}
+
+/* ---------- карточка задания ---------- */
+.app-halves .hv-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 20px 16px 18px;
+  border-radius: 3px 3px 16px 3px;
+  background: var(--card);
+  box-shadow: 0 10px 22px rgba(60, 30, 20, .13), 0 1px 2px rgba(60, 30, 20, .18);
+}
+.app-halves .hv-card::before { /* полоска скотча: у каждой карточки приклеена чуть по-своему */
+  content: "";
+  position: absolute;
+  top: -11px;
+  left: calc(50% + var(--tape-shift, 0px));
+  width: 86px;
+  height: 22px;
+  translate: -50% 0;
+  rotate: var(--tape-turn, -3deg);
+  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .3) 0 5px, transparent 5px 10px), rgba(201, 162, 39, .45);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .12);
+}
+.app-halves .hv-card[data-tape="1"]::before { background-color: rgba(158, 42, 43, .28); }
+.app-halves .hv-card[data-tape="2"]::before { background-color: rgba(214, 150, 110, .5); }
+.app-halves .hv-card-head { display: flex; align-items: flex-start; gap: 8px; }
+.app-halves .hv-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: var(--palace);
+  font: 400 27px/1.2 var(--title-font);
+  overflow-wrap: anywhere;
+}
+.app-halves .hv-emoji { margin-right: 8px; font: 22px/1 var(--body-font); }
+.app-halves .hv-hint { flex: 1; margin: 6px 0 16px; color: var(--muted); font-size: 13.5px; line-height: 1.55; overflow-wrap: anywhere; }
+.app-halves .hv-del {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  margin: -6px -6px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  font-size: 15px;
+  opacity: .55;
+}
+.app-halves .hv-del:hover, .app-halves .hv-del:focus-visible { background: rgba(0, 0, 0, .07); opacity: 1; }
+
+/* рамка 3:2 из двух половин: слева он, справа она */
+.app-halves .hv-frame {
+  position: relative;
+  display: flex;
+  aspect-ratio: 3 / 2;
+  isolation: isolate;
+  background: #efe5d0;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.app-halves .hv-frame::after { /* золотые уголки, какими держат фото в альбоме */
+  content: "";
+  position: absolute;
+  inset: -4px;
+  z-index: 6;
+  pointer-events: none;
+  background:
+    linear-gradient(135deg, var(--gold) calc(50% - .5px), transparent calc(50% + .5px)) left top,
+    linear-gradient(225deg, var(--gold) calc(50% - .5px), transparent calc(50% + .5px)) right top,
+    linear-gradient(315deg, var(--gold) calc(50% - .5px), transparent calc(50% + .5px)) right bottom,
+    linear-gradient(45deg, var(--gold) calc(50% - .5px), transparent calc(50% + .5px)) left bottom;
+  background-size: 18px 18px;
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 1px 1px rgba(60, 30, 20, .3));
+}
+.app-halves .hv-slot { position: relative; flex: none; width: 50%; overflow: hidden; }
+/* пара сошлась: левая половина заходит на пиксель под правую — при дробной ширине между ними не остаётся волоска фона */
+.app-halves .hv-frame.is-whole .hv-slot-a { width: calc(50% + 1px); margin-right: -1px; }
+.app-halves .hv-seam { /* пока половины не сошлись, между ними линия отреза */
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(50% - 1px);
+  z-index: 4;
+  border-left: 2px dashed rgba(158, 42, 43, .45);
+  pointer-events: none;
+}
+.app-halves .hv-frame.is-whole .hv-seam { display: none; }
+.app-halves .hv-frame button:focus-visible { outline: 3px solid #fff; outline-offset: -4px; box-shadow: inset 0 0 0 6px var(--palace); }
+
+.app-halves .hv-photo { position: absolute; inset: 0; background: #e9dec7; }
+.app-halves .hv-photo img { display: block; width: 100%; height: 100%; object-fit: cover; transition: opacity .35s; }
+.app-halves .hv-photo.is-loading img, .app-halves .hv-photo.is-failed img { opacity: 0; }
+.app-halves .hv-photo.is-loading::before,
+.app-halves .hv-theirs.is-loading::before,
+.app-halves .hv-print.is-loading .hv-print-pic::before { /* мягкий блик, пока фото едет из базы */
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, .6) 50%, transparent 65%) 0 0 / 250% 100%;
+  animation: hv-shimmer 1.5s linear infinite;
+}
+@keyframes hv-shimmer { from { background-position: 120% 0; } to { background-position: -60% 0; } }
+.app-halves .hv-retry {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 5;
+  width: max-content;
+  max-width: calc(100% - 12px);
+  padding: 8px 12px;
+  translate: -50% -50%;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+/* моя половинка уже есть: нажатие на неё — «заменить или убрать»; карандаш в углу об этом напоминает */
+.app-halves .hv-edit { position: absolute; inset: 0; z-index: 3; width: 100%; height: 100%; padding: 0; border: 0; background: transparent; }
+.app-halves .hv-edit i {
+  position: absolute;
+  bottom: 7px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgba(255, 253, 247, .94);
+  color: var(--ink);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .35);
+  transition: background .15s, color .15s;
+}
+.app-halves .hv-slot-a .hv-edit i { left: 7px; }
+.app-halves .hv-slot-b .hv-edit i { right: 7px; }
+.app-halves .hv-edit svg { width: 16px; height: 16px; }
+.app-halves .hv-edit:hover i { background: var(--palace); color: #fff; }
+/* в готовой паре нажатие на картинку открывает её крупно, а «изменить свою» остаётся только кружком в углу */
+.app-halves .hv-frame.is-whole .hv-edit { inset: auto; bottom: 0; width: 48px; height: 48px; }
+.app-halves .hv-frame.is-whole .hv-slot-a .hv-edit { left: 0; }
+.app-halves .hv-frame.is-whole .hv-slot-b .hv-edit { right: 0; }
+.app-halves .hv-open { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; padding: 0; border: 0; background: transparent; cursor: zoom-in; }
+.app-halves .hv-seal { /* печать с сердцем на стыке: пара готова */
+  position: absolute;
+  top: 0;
+  left: 50%;
+  z-index: 7;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  translate: -50% -50%;
+  border: 2px solid var(--card);
+  border-radius: 50%;
+  background: var(--palace);
+  color: #fff;
+  box-shadow: 0 2px 5px rgba(60, 30, 20, .35);
+  pointer-events: none;
+}
+.app-halves .hv-seal svg { width: 16px; height: 16px; }
+.app-halves .hv-frame.just-joined .hv-slot-a { animation: hv-join-a .7s cubic-bezier(.3, 1.4, .5, 1) both; }
+.app-halves .hv-frame.just-joined .hv-slot-b { animation: hv-join-b .7s cubic-bezier(.3, 1.4, .5, 1) both; }
+.app-halves .hv-frame.just-joined .hv-seal { animation: hv-pop .5s .45s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes hv-join-a { from { translate: -9px 0; } }
+@keyframes hv-join-b { from { translate: 9px 0; } }
+@keyframes hv-pop { from { scale: 0; } }
+
+/* пустая половина: моя зовёт добавить фото, чужая ждёт */
+.app-halves .hv-add {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  padding: 12px;
+  border: 0;
+  background: rgba(158, 42, 43, .05);
+  color: var(--palace);
+  font-size: 13.5px;
+  line-height: 1.3;
+  transition: background .15s;
+}
+.app-halves .hv-add::before { content: ""; position: absolute; inset: 8px; border: 2px dashed rgba(158, 42, 43, .4); border-radius: 10px; }
+.app-halves .hv-add:hover { background: rgba(158, 42, 43, .11); }
+.app-halves .hv-plus { /* плюс рисуем полосками: в шрифтах он сидит не по центру кружка */
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background:
+    linear-gradient(#fff, #fff) center / 20px 3px no-repeat,
+    linear-gradient(#fff, #fff) center / 3px 20px no-repeat,
+    var(--palace);
+  box-shadow: 0 3px 0 #6e1c1d;
+}
+.app-halves .hv-add:active .hv-plus { transform: translateY(2px); box-shadow: 0 1px 0 #6e1c1d; }
+.app-halves .hv-wait {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 10px;
+  background: repeating-linear-gradient(-45deg, rgba(43, 35, 32, .035) 0 7px, transparent 7px 14px);
+  text-align: center;
+}
+.app-halves .hv-wait-name { color: #5d524b; font: 400 20px/1.2 var(--title-font); overflow-wrap: anywhere; }
+.app-halves .hv-wait-text { color: #8a7f76; font-size: 12.5px; }
+
+/* последняя карточка: своё задание */
+.app-halves .hv-own {
+  justify-content: center;
+  border: 2px dashed rgba(158, 42, 43, .35);
+  border-radius: 14px;
+  background: rgba(255, 253, 247, .6);
+  box-shadow: none;
+}
+.app-halves .hv-own::before { display: none; }
+.app-halves .hv-own .hv-title { flex: none; }
+.app-halves .hv-own .hv-hint { flex: none; }
+.app-halves .hv-own-row { display: flex; gap: 8px; }
+.app-halves .hv-own-input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 14px;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px; /* меньше 16 — и айфон приближает страницу при вводе */
+}
+.app-halves .hv-own-input:focus { outline: none; border-color: var(--palace); }
+.app-halves .hv-own .btn-red { flex: none; min-height: 44px; }
+
+.app-halves .hv-file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.app-halves .hv-toast {
+  position: absolute;
+  left: 50%;
+  bottom: calc(18px + var(--safe-bottom));
+  z-index: 60;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  margin: 0;
+  padding: 10px 18px;
+  translate: -50% 12px;
+  border-radius: 999px;
+  background: rgba(43, 35, 32, .93);
+  color: #fff;
+  font-size: 14px;
+  text-align: center;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .3);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .25s, translate .25s;
+}
+.app-halves .hv-toast.is-on { translate: -50% 0; opacity: 1; }
+
+/* ---------- окошки ---------- */
+.app-halves .hv-modal { overscroll-behavior: contain; animation: hv-fade .18s ease-out both; }
+.app-halves .hv-modal.is-next { animation: none; } /* одно окошко сменило другое — затемнение не мигает */
+.app-halves .hv-modal:focus { outline: none; }
+.app-halves .hv-modal > * { animation: hv-rise .22s ease-out both; }
+@keyframes hv-fade { from { opacity: 0; } }
+@keyframes hv-rise { from { translate: 0 10px; opacity: 0; } }
+.app-halves .hv-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(400px, 100%);
+  padding: 22px;
+  border-top: 6px solid var(--palace);
+  border-radius: 18px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 24px 60px rgba(20, 10, 5, .4);
+}
+.app-halves .hv-sheet-title { margin: 0; color: var(--palace); font: 400 28px/1.2 var(--title-font); overflow-wrap: anywhere; }
+.app-halves .hv-sheet-sub { margin: -8px 0 4px; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+.app-halves .hv-ask-text { margin: 4px 0 2px; font-size: 16px; line-height: 1.6; overflow-wrap: anywhere; }
+.app-halves .hv-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+.app-halves .hv-sheet button, .app-halves .hv-view button { min-height: 44px; } /* под палец */
+.app-halves .hv-menu { text-align: center; }
+.app-halves .hv-menu button { width: 100%; font-size: 16px; }
+.app-halves .hv-danger { color: var(--palace); }
+.app-halves .hv-plain { border: 0; border-radius: 999px; background: transparent; color: #7a6f66; }
+.app-halves .hv-plain:hover { background: rgba(0, 0, 0, .05); }
+
+/* ---------- рамка для моей половинки ---------- */
+.app-halves .hv-crop {
+  /* Высота рамки. Её держат высота окна (минус заголовок, ползунок и кнопки) и ширина: рядом с рамкой должна уместиться хотя бы четверть второй половины. */
+  --chrome-x: 72px;
+  --chrome-y: 300px;
+  --fh: clamp(170px, min(100cqh - var(--chrome-y), 100cqw - var(--chrome-x)), 540px);
+  --fw: calc(var(--fh) * .75);
+  gap: 12px;
+  width: min(100%, calc(var(--fw) * 2 + 40px));
+  padding: 16px 20px 18px;
+}
+.app-halves .hv-crop-hint { margin: 4px 0 0; color: var(--muted); font-size: 13.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.app-halves .hv-edge-row, .app-halves .hv-stage { display: flex; justify-content: center; }
+.app-halves .hv-crop.is-b .hv-edge-row, .app-halves .hv-crop.is-b .hv-stage { flex-direction: row-reverse; }
+.app-halves .hv-edge-row { margin-bottom: -6px; }
+.app-halves .hv-edge { flex: none; width: var(--fw); color: var(--palace); font-size: 12px; line-height: 1.3; text-align: right; }
+.app-halves .hv-crop.is-b .hv-edge { text-align: left; }
+.app-halves .hv-edge-row i { flex: 0 1 var(--fw); min-width: 0; }
+.app-halves .hv-stage { height: var(--fh); user-select: none; -webkit-user-select: none; }
+.app-halves .hv-mine {
+  position: relative;
+  flex: none;
+  width: var(--fw);
+  height: var(--fh);
+  background: #e9dec7;
+  cursor: grab;
+  touch-action: none; /* фото двигают и щиплют пальцами — страница под ним при этом стоит */
+  -webkit-touch-callout: none;
+}
+.app-halves .hv-mine:active { cursor: grabbing; }
+.app-halves .hv-mine canvas { display: block; width: 100%; height: 100%; }
+.app-halves .hv-mine::after { /* внутренний край: за ним — вторая половина, к нему и подводим жест */
+  content: "";
+  position: absolute;
+  top: -7px;
+  bottom: -7px;
+  z-index: 2;
+  width: 4px;
+  border-radius: 2px;
+  background: repeating-linear-gradient(180deg, #fff 0 9px, var(--palace) 9px 16px);
+  box-shadow: 0 0 0 1px rgba(43, 35, 32, .25);
+  pointer-events: none;
+}
+.app-halves .hv-crop.is-a .hv-mine::after { right: -2px; }
+.app-halves .hv-crop.is-b .hv-mine::after { left: -2px; }
+.app-halves .hv-mine-note {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 12px;
+  color: #7a6f66;
+  font-size: 14px;
+  text-align: center;
+}
+.app-halves .hv-tip {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  width: max-content;
+  max-width: calc(100% - 20px);
+  padding: 5px 11px;
+  translate: -50% 0;
+  border-radius: 999px;
+  background: rgba(43, 35, 32, .62);
+  color: #fff;
+  font-size: 12px;
+  line-height: 1.35;
+  text-align: center;
+  pointer-events: none;
+  transition: opacity .3s;
+}
+.app-halves .hv-tip.is-off, .app-halves .hv-crop.is-loading .hv-tip { opacity: 0; }
+.app-halves .hv-crop.is-loading .hv-mine, .app-halves .hv-crop.is-busy .hv-mine { cursor: progress; }
+.app-halves .hv-crop.is-busy .hv-stage { opacity: .7; }
+.app-halves .hv-theirs {
+  position: relative;
+  flex: 0 1 var(--fw); /* на узком окне от второй половины остаётся полоска у стыка — её и хватает, чтобы подогнать свою */
+  min-width: 0;
+  height: var(--fh);
+  overflow: hidden;
+  background: #efe5d0 repeating-linear-gradient(-45deg, rgba(43, 35, 32, .04) 0 7px, transparent 7px 14px);
+}
+.app-halves .hv-theirs img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 0 50%; }
+.app-halves .hv-crop.is-b .hv-theirs img { object-position: 100% 50%; }
+.app-halves .hv-ghost {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 10px;
+  color: #8a7f76;
+  font: 400 17px/1.4 var(--title-font);
+  text-align: center;
+}
+.app-halves .hv-tools { display: flex; align-items: center; gap: 8px; }
+.app-halves .hv-zoom { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; color: #7a6f66; font-size: 18px; line-height: 1; }
+.app-halves .hv-zoom input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+  background: transparent;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+}
+.app-halves .hv-zoom input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: rgba(43, 35, 32, .2); }
+.app-halves .hv-zoom input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 24px;
+  height: 24px;
+  margin-top: -10px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: var(--palace);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .35);
+}
+.app-halves .hv-zoom input::-moz-range-track { height: 4px; border-radius: 2px; background: rgba(43, 35, 32, .2); }
+.app-halves .hv-zoom input::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: var(--palace);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .35);
+}
+.app-halves .hv-tool {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 60px;
+  min-height: 48px;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 11.5px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.app-halves .hv-tool svg { width: 20px; height: 20px; }
+.app-halves .hv-tool:hover:not(:disabled) { border-color: var(--palace); color: var(--palace); }
+.app-halves .hv-tool[aria-pressed="true"] { border-color: var(--palace); background: rgba(158, 42, 43, .08); color: var(--palace); }
+.app-halves .hv-msg { margin: 0; color: var(--palace); font-size: 14px; }
+.app-halves .hv-save { min-width: 110px; }
+
+/* ---------- готовая пара крупно ---------- */
+.app-halves .hv-modal-view { background: rgba(22, 14, 10, .86); backdrop-filter: blur(5px); }
+.app-halves .hv-view {
+  /* ширина картинки: сколько даёт ширина окна и сколько — высота (картинка 3:2, над ней название, под ней подпись и кнопки) */
+  --pw: clamp(220px, min(100cqw - 52px, (100cqh - 260px) * 1.5), 1080px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: calc(var(--pw) + 20px);
+  max-width: 100%;
+}
+.app-halves .hv-view-head { display: flex; align-items: center; gap: 10px; }
+.app-halves .hv-view-title { flex: 1; min-width: 0; margin: 0; color: var(--cream); font: 400 30px/1.2 var(--title-font); overflow-wrap: anywhere; }
+.app-halves .hv-x {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 233, 196, .14);
+  color: var(--cream);
+  font-size: 16px;
+}
+.app-halves .hv-x:hover { background: var(--palace); color: #fff; }
+.app-halves .hv-view button:focus-visible { outline-color: #fff; }
+.app-halves .hv-print { margin: 0; padding: 10px 10px 0; background: var(--card); box-shadow: 0 18px 44px rgba(0, 0, 0, .5); } /* как отпечаток из фотоателье: белое поле и подпись внизу */
+.app-halves .hv-print-pic { position: relative; aspect-ratio: 3 / 2; overflow: hidden; background: #e9dec7; }
+.app-halves .hv-print-pic img { display: block; width: 100%; height: 100%; }
+.app-halves .hv-print-note { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 16px; color: #7a6f66; text-align: center; }
+.app-halves .hv-print-cap { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; padding: 8px 4px 10px; text-align: center; }
+.app-halves .hv-print-cap > span { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.app-halves .hv-print-cap b { color: var(--ink); font: 400 19px/1.25 var(--title-font); }
+.app-halves .hv-print-cap small { color: #7a6f66; font-size: 12px; line-height: 1.4; }
+.app-halves .hv-view .hv-actions { justify-content: center; }
+.app-halves .hv-view .btn-soft { background: rgba(255, 253, 247, .96); }
+.app-halves .hv-view-hold { display: none; margin: -4px 0 0; color: rgba(255, 233, 196, .75); font-size: 12.5px; text-align: center; }
+@media (pointer: coarse) {
+  .app-halves .hv-view-hold { display: block; }
+}
+
+/* ---------- узкое окно (телефон стоя) ---------- */
+@container halves (max-width: 560px) {
+  .app-halves { --pad: 14px; }
+  .app-halves .hv-page { padding-top: 20px; }
+  .app-halves .hv-head { margin-bottom: 28px; }
+  .app-halves .hv-grid { gap: 30px; }
+  .app-halves .hv-card { padding: 18px 14px 16px; }
+  .app-halves .hv-modal { padding: 8px; }
+  .app-halves .hv-sheet { padding: 18px 16px; }
+  .app-halves .hv-crop { --chrome-x: 44px; padding: 14px; }
+  .app-halves .hv-actions > button { flex: 1; }
+  .app-halves .hv-view { --pw: clamp(220px, 100cqw - 36px, 1080px); }
+  .app-halves .hv-view-title { font-size: 26px; }
+}
+/* полоска второй половины узкая — подпись в ней ставим столбиком */
+@container halves (max-width: 640px) {
+  .app-halves .hv-ghost { writing-mode: vertical-rl; font-size: 15px; }
+}
+/* низкое окно: подсказку под названием убираем, рамке нужнее */
+@container halves (max-height: 640px) {
+  .app-halves .hv-crop { --chrome-y: 272px; }
+  .app-halves .hv-crop-hint { display: none; }
+}
+/* телефон лёжа: рамка слева во всю высоту, управление справа */
+@container halves (max-height: 480px) and (min-width: 620px) {
+  .app-halves .hv-crop {
+    --fh: clamp(150px, 100cqh - 84px, 540px);
+    display: grid;
+    grid-template-columns: minmax(0, auto) minmax(190px, 250px);
+    grid-template-rows: auto auto 1fr auto auto;
+    grid-template-areas: "edge head" "stage tools" "stage ." "stage msg" "stage actions";
+    gap: 8px 18px;
+    width: auto;
+    max-width: 100%;
+  }
+  .app-halves .hv-crop-head { grid-area: head; }
+  .app-halves .hv-edge-row { grid-area: edge; align-self: end; margin-bottom: 0; }
+  .app-halves .hv-stage { grid-area: stage; }
+  .app-halves .hv-tools { grid-area: tools; flex-wrap: wrap; }
+  .app-halves .hv-zoom { flex-basis: 100%; }
+  .app-halves .hv-tool { flex: 1; }
+  .app-halves .hv-msg { grid-area: msg; }
+  .app-halves .hv-crop .hv-actions { grid-area: actions; }
+  .app-halves .hv-view {
+    --pw: clamp(220px, min(100cqw - 300px, (100cqh - 84px) * 1.5), 1080px);
+    display: grid;
+    grid-template-columns: auto minmax(180px, 230px);
+    grid-template-rows: auto 1fr auto;
+    grid-template-areas: "print head" "print ." "print actions";
+    gap: 10px 18px;
+    width: auto;
+  }
+  .app-halves .hv-view-head { grid-area: head; align-items: flex-start; }
+  .app-halves .hv-print { grid-area: print; width: calc(var(--pw) + 20px); }
+  .app-halves .hv-view .hv-actions { grid-area: actions; flex-direction: column-reverse; }
+  .app-halves .hv-view-hold { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-halves *, .app-halves *::before, .app-halves *::after { animation: none !important; transition: none !important; }
+}

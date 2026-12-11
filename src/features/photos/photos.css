@@ -1,0 +1,87 @@
+/* фон: частицы (canvas) и наши фото парами — слой внутри коробки приложения, под её содержимым */
+.photo-host { isolation: isolate; }
+.photo-bg { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.photo-bg canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.photo-bg figure {
+  position: absolute;
+  margin: 0;
+  background: #fff;
+  box-shadow: 0 14px 30px rgba(20, 60, 110, .22);
+  rotate: var(--r, 0deg);
+  animation: photo-bob 11s ease-in-out infinite alternate;
+}
+.photo-bg figure::before { /* скотч */
+  content: "";
+  position: absolute;
+  top: -8%;
+  left: 50%;
+  width: 34%;
+  height: 9%;
+  translate: -50% 0;
+  background: rgba(255, 255, 255, .6);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .1);
+}
+.photo-bg img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; object-position: center 30%; }
+@keyframes photo-bob { to { translate: 0 -9px; } }
+@media (prefers-reduced-motion: reduce) { .photo-bg figure { animation: none; } }
+
+/* окно «наши фото» */
+.photo-mgr .mgr-card {
+  width: min(560px, 100%);
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  padding: 24px;
+  border-radius: 18px;
+  background: var(--paper);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.photo-mgr .mgr-card h2 { margin: 0; font-family: var(--title-font); font-weight: 400; font-size: 32px; color: var(--palace); }
+.photo-mgr .mgr-hint { margin: 0; font-size: 14px; color: #5d524b; }
+.photo-mgr .thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.photo-mgr .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 6px; border-radius: 12px; background: rgba(158, 42, 43, .07); }
+.photo-mgr .thumb { position: relative; }
+.photo-mgr .thumb img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 8px; }
+.photo-mgr .thumb .n {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, .55);
+  color: #fff;
+  font-size: 12px;
+  text-align: center;
+}
+.photo-mgr .thumb-tools { position: absolute; right: 4px; bottom: 4px; display: flex; gap: 3px; }
+.photo-mgr .thumb-tools button {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .92);
+  color: var(--ink);
+  font-size: 12px;
+}
+.photo-mgr .thumb-tools button:hover { background: #fff; color: var(--palace); }
+.photo-mgr .mgr-empty { grid-column: 1 / -1; margin: 10px 0; color: #5d524b; }
+.photo-mgr .mgr-busy { margin: 0; color: var(--palace); font-size: 14px; }
+.photo-mgr .mgr-actions { display: flex; justify-content: flex-end; gap: 10px; }
+.photo-mgr .mgr-add { cursor: pointer; }
+
+/* вопрос «удалить это фото?» — вместо браузерного confirm */
+.photo-mgr .mgr-ask { width: min(320px, 100%); align-items: center; text-align: center; }
+.photo-mgr .mgr-ask img { width: 96px; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 8px; }
+.photo-mgr .mgr-ask p { margin: 0; font-size: 17px; }
+.photo-mgr .mgr-ask .mgr-actions { align-self: stretch; justify-content: center; }
+
+/* пальцем: кнопки на фото крупнее, а чтобы они помещались — фото в окне не мельче */
+@media (pointer: coarse) {
+  .photo-mgr .thumbs { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+  .photo-mgr .thumb-tools { gap: 6px; }
+  .photo-mgr .thumb-tools button { width: 32px; height: 32px; font-size: 14px; }
+}

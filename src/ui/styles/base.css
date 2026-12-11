@@ -1,0 +1,121 @@
+/* Основа: цвета, шрифты, слои поверх комнаты, окна, входные окошки, уголок с именем и языком */
+:root {
+  --ink: #2b2320;
+  --paper: #fbf6ea;
+  --palace: #9e2a2b;
+  --gold: #c9a227;
+  --night: #120f24;
+  --plate: rgba(22, 20, 48, .82);
+  --cream: #ffe9c4;
+  --line: rgba(43, 35, 32, .14);
+  --title-font: "Ma Shan Zheng", "STKaiti", "KaiTi", "Kaiti SC", serif;
+  --body-font: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+  --mono-font: ui-monospace, "SFMono-Regular", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+}
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { margin: 0; overflow: hidden; background: var(--night); color: var(--ink); font-family: var(--body-font); overscroll-behavior: none; }
+button { font: inherit; cursor: pointer; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--palace); outline-offset: 2px; }
+
+/* комната — на весь экран; интерфейс лежит поверх и не мешает нажимать на неё там, где он пуст */
+#game { position: fixed; inset: 0; }
+#game canvas { display: block; touch-action: none; }
+#ui { position: fixed; inset: 0; pointer-events: none; }
+#ui > * { pointer-events: auto; }
+
+/* уголок: название, откуда данные, кто я, язык — в духе пиксельной игры */
+.hud { position: absolute; top: calc(10px + var(--safe-top)); left: calc(12px + var(--safe-left)); right: calc(12px + var(--safe-right)); display: flex; align-items: center; gap: 8px; pointer-events: none !important; }
+.hud > * { pointer-events: auto; }
+.hud-gap { flex: 1; pointer-events: none; }
+.hud-brand, .hud-btn, .hud-sync { border: 2px solid var(--cream); background: var(--plate); color: var(--cream); box-shadow: 3px 3px 0 rgba(0, 0, 0, .45); }
+.hud-brand { padding: 4px 12px 5px; font: 400 clamp(18px, 2.2vw, 24px)/1.2 var(--title-font); letter-spacing: .06em; }
+.hud-sync { padding: 6px 9px; border-color: transparent; box-shadow: none; background: rgba(22, 20, 48, .6); font-size: 11px; color: rgba(255, 233, 196, .85); }
+.hud-sync:empty { display: none; }
+.hud-btn { min-height: 34px; padding: 6px 11px; border-radius: 0; font: 13px/1 var(--mono-font); }
+.hud-btn:hover { background: #2a2a5c; }
+.hud-btn:active { translate: 2px 2px; box-shadow: 1px 1px 0 rgba(0, 0, 0, .45); }
+.hud-btn:focus-visible { outline-color: #fff; }
+.hud > * { white-space: nowrap; }
+@media (max-width: 600px) {
+  .hud { gap: 6px; }
+  .hud-sync { display: none; }
+  .hud-brand { padding: 3px 9px 4px; font-size: 18px; }
+  .hud-btn { padding: 6px 9px; }
+}
+
+/* слои */
+.layer { position: absolute; inset: 0; animation: layerIn .22s ease-out both; }
+@keyframes layerIn { from { opacity: 0; transform: scale(.985); } }
+
+/* окно приложения */
+.app-layer { display: grid; background: rgba(10, 8, 26, .55); }
+.win { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--paper); }
+.frame-window .win { margin: clamp(0px, 3.2vmin, 34px); border: 2px solid var(--cream); box-shadow: 8px 8px 0 rgba(0, 0, 0, .45); overflow: hidden; }
+.win-bar { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 0 6px 0 14px; padding-top: var(--safe-top); background: #1c1a3c; color: var(--cream); }
+.win-icon { font-size: 18px; }
+.win-title { flex: 1; margin: 0; overflow: hidden; font: 400 20px/1.2 var(--title-font); letter-spacing: .06em; text-overflow: ellipsis; white-space: nowrap; }
+.win-close { width: 38px; height: 34px; border: 0; background: transparent; color: var(--cream); font-size: 16px; }
+.win-close:hover { background: var(--palace); color: #fff; }
+.win-close:focus-visible { outline-color: #fff; outline-offset: -2px; }
+.win-body { position: relative; flex: 1; min-height: 0; }
+.win-note { margin: 0; padding: 40px 20px; text-align: center; color: #7a6f66; }
+/* коробка приложения: фиксированного размера, прокрутку внутри себя приложение устраивает само */
+.app-root { position: absolute; inset: 0; overflow: hidden; }
+/* на весь экран: своей рамки нет, только кнопка «назад в комнату» поверх содержимого */
+.frame-full .win { background: var(--night); }
+.frame-full .win-bar { position: absolute; z-index: 30; top: calc(10px + var(--safe-top)); right: calc(12px + var(--safe-right)); min-height: 0; padding: 0; background: none; }
+.frame-full .win-icon, .frame-full .win-title { display: none; }
+.frame-full .win-close { width: 40px; height: 40px; border: 2px solid var(--cream); background: var(--plate); box-shadow: 3px 3px 0 rgba(0, 0, 0, .45); }
+.frame-full .win-close:hover { background: var(--palace); }
+@media (max-width: 700px) {
+  .frame-window .win { margin: 0; border: 0; box-shadow: none; }
+}
+
+/* окошки «пароль» и «кто ты?» */
+.modal { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 16px; overflow-y: auto; background: rgba(20, 14, 30, .55); }
+.who-card { width: min(380px, 100%); padding: 28px; border-top: 6px solid var(--palace); border-radius: 18px; background: var(--paper); color: var(--ink); text-align: center; }
+.who-card h2 { margin: 0 0 6px; font: 400 34px/1.2 var(--title-font); color: var(--palace); }
+.who-card p { margin: 0 0 20px; color: #7a6f66; font-size: 14px; }
+.who-btns { display: flex; gap: 12px; justify-content: center; }
+.who-btns button { flex: 1; padding: 14px 10px; border: 2px solid var(--palace); border-radius: 12px; background: #fff; color: var(--palace); font-size: 17px; }
+.who-btns button:hover, .who-btns button.on { background: var(--palace); color: #fff; }
+.photos-btn { display: block; width: 100%; margin-top: 16px; padding: 10px; border: 1px dashed var(--palace); border-radius: 12px; background: transparent; color: var(--palace); font-size: 14px; }
+.photos-btn:hover { background: rgba(158, 42, 43, .06); }
+.logout { margin-top: 16px; padding: 4px 8px; border: 0; background: transparent; color: #7a6f66; font-size: 13px; text-decoration: underline; }
+.gate { background: rgba(20, 14, 30, .8); backdrop-filter: blur(6px); }
+.gate .who-card { display: flex; flex-direction: column; gap: 10px; }
+.gate .who-card p { margin: 0 0 6px; }
+.gate-input { padding: 12px 14px; border: 2px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); font: inherit; font-size: 17px; text-align: center; letter-spacing: .08em; }
+.gate-input:focus { outline: none; border-color: var(--palace); }
+.gate .gate-msg { color: var(--palace); font-size: 14px; }
+.gate-btn { padding: 12px; border: 0; border-radius: 12px; background: var(--palace); color: #fff; font-size: 17px; }
+
+/* общие кнопки для приложений */
+.btn-red { padding: 10px 18px; border: 0; border-radius: 999px; background: var(--palace); color: #fff; font-size: 15px; box-shadow: 0 3px 0 #6e1c1d; }
+.btn-red:hover { filter: brightness(1.08); }
+.btn-red:active { transform: translateY(2px); box-shadow: 0 1px 0 #6e1c1d; }
+.btn-soft { padding: 10px 18px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--ink); }
+
+@media (prefers-reduced-motion: reduce) { .layer { animation: none; } }
+
+/* окошко внутри приложения (редактор, подтверждение): лежит поверх его коробки и исчезает вместе с окном */
+.app-modal { position: absolute; inset: 0; z-index: 40; display: grid; place-items: center; padding: 16px; overflow-y: auto; background: rgba(30, 20, 15, .5); }
+
+/* линия времени «тогда — сейчас» (букет/ёлка, письмо с фонариками/зимнее письмо) */
+.era { animation: eraIn .8s ease both; }
+@keyframes eraIn { from { opacity: 0; filter: blur(10px); } }
+.era-switch { display: flex; align-items: center; justify-content: center; gap: 14px; font: 12px/1 var(--mono-font); letter-spacing: .14em; }
+.era-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 8px 6px; border: 0; background: none; color: rgba(255, 255, 255, .5); font: inherit; letter-spacing: inherit; white-space: nowrap; transition: color .2s; }
+.era-btn:hover, .era-btn[aria-pressed="true"] { color: #fff; }
+.era-btn:focus-visible { outline: 2px solid var(--era-accent, #f6b92c); outline-offset: 2px; border-radius: 6px; }
+.era-rewind { color: var(--era-accent, #f6b92c); letter-spacing: -.1em; }
+.era-track { position: relative; flex: 0 1 160px; min-width: 28px; height: 1px; background: rgba(255, 255, 255, .25); }
+.era-track i { position: absolute; top: 50%; left: 100%; width: 9px; height: 9px; border-radius: 50%; translate: -50% -50%; background: var(--era-accent, #f6b92c); box-shadow: 0 0 12px var(--era-accent, #f6b92c); transition: left .6s cubic-bezier(.3, .7, .2, 1), background .6s; }
+.era-past .era-track i { left: 0; }
+@media (prefers-reduced-motion: reduce) { .era { animation: none; } }

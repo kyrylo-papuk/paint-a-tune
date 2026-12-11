@@ -1,0 +1,297 @@
+/* Стена листочков. Коробка окна — она же фон-«дворец» (частицы и наши фото кладёт под содержимое features/photos)
+   и контейнер: вёрстка смотрит на ширину окна, а не экрана */
+.app-notes {
+  container: notes / size;
+  background:
+    radial-gradient(ellipse at 18% 22%, rgba(255, 255, 255, .55), transparent 55%),
+    radial-gradient(ellipse at 82% 78%, rgba(226, 210, 255, .55), transparent 50%),
+    radial-gradient(ellipse at 70% 10%, rgba(255, 222, 238, .35), transparent 45%),
+    linear-gradient(165deg, #cfe7fb 0%, #a9d2f2 55%, #8fc0ea 100%);
+}
+.app-notes .wall-scroll { height: 100%; overflow: hidden auto; }
+
+/* стена: сетка листочков поверх фона */
+.app-notes .wall {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding-block: 28px 60px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.app-notes .wall-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 28px;
+}
+.app-notes .wall-title {
+  margin: 0;
+  font-family: var(--title-font);
+  font-weight: 400;
+  font-size: 56px;
+  line-height: 1;
+  color: var(--palace);
+  text-wrap: balance;
+}
+.app-notes .wall-head p { margin: 8px 0 0; max-width: 60ch; color: #5d524b; }
+.app-notes .empty { text-align: center; color: #5d524b; padding: 40px 0; }
+
+/* --- листочки --- */
+.app-notes .notes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 26px;
+  align-items: start;
+}
+.app-notes .note {
+  --nc: #fff3a8;
+  --tc: #2b2320;
+  position: relative;
+  min-width: 0;
+  padding: 22px 18px 14px;
+  border-radius: 3px 3px 16px 3px;
+  background: var(--nc);
+  color: var(--tc);
+  box-shadow: 0 10px 22px rgba(60, 30, 20, .18), 0 1px 2px rgba(60, 30, 20, .2);
+  transform: rotate(var(--tilt, 0deg));
+  transition: transform .2s;
+}
+.app-notes .note::before { /* кусочек скотча */
+  content: "";
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  width: 84px;
+  height: 22px;
+  translate: -50% 0;
+  rotate: -3deg;
+  background: rgba(255, 255, 255, .55);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .1);
+}
+.app-notes .notes .note:hover { transform: rotate(0deg) translateY(-3px); z-index: 2; }
+
+.app-notes .n-title {
+  margin: 0 0 6px;
+  font-family: var(--title-font);
+  font-weight: 400;
+  font-size: 30px;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.app-notes .n-body {
+  margin: 0 0 10px;
+  font-size: 15px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.app-notes .n-meta { font-size: 12px; opacity: .6; }
+
+.app-notes .n-tools { position: absolute; top: 6px; right: 6px; display: flex; gap: 2px; opacity: 0; transition: opacity .15s; }
+.app-notes .note:hover .n-tools, .app-notes .note:focus-within .n-tools { opacity: 1; }
+.app-notes .n-tools button, .app-notes .a-del {
+  padding: 2px 7px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  opacity: .55;
+}
+.app-notes .n-tools button:hover, .app-notes .a-del:hover { opacity: 1; background: rgba(0, 0, 0, .08); }
+
+.app-notes .answers {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 10px 0 0;
+  border-top: 1px dashed rgba(0, 0, 0, .2);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.app-notes .answers li { overflow-wrap: anywhere; white-space: pre-wrap; }
+.app-notes .answers .a-del { font-size: 11px; opacity: 0; }
+.app-notes .answers li:hover .a-del { opacity: .55; }
+
+/* --- на стене все листочки одного размера: длинный текст плавно обрезается --- */
+.app-notes .notes .note {
+  height: 320px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  cursor: pointer;
+}
+.app-notes .notes .n-title {
+  flex-shrink: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.app-notes .notes .n-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(#000 60%, transparent);
+  mask-image: linear-gradient(#000 60%, transparent);
+}
+.app-notes .notes .n-meta { flex-shrink: 0; }
+.app-notes .n-last {
+  flex-shrink: 0;
+  margin: 8px 0 0;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(0, 0, 0, .2);
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.app-notes .n-foot {
+  flex-shrink: 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 10px;
+  font-size: 13px;
+  opacity: .7;
+}
+.app-notes .notes .note:hover .n-open, .app-notes .notes .note:focus-visible .n-open { text-decoration: underline; opacity: 1; }
+.app-notes .notes .note:focus-visible { outline: 3px solid var(--palace); outline-offset: 3px; }
+
+/* --- раскрытый листочек: на всё окно, без ограничений по тексту; редактор и «точно?» открываются поверх него --- */
+.app-notes .viewer { z-index: 30; place-items: start center; padding-block: 40px; padding-block: 6cqh; }
+.app-notes .note.big {
+  width: min(820px, 100%);
+  padding: 40px 34px 26px;
+  transform: none;
+  cursor: auto;
+}
+.app-notes .note.big .n-title { margin-right: 90px; font-size: 46px; }
+.app-notes .note.big .n-body { font-size: 17px; line-height: 1.65; }
+.app-notes .note.big .answers { font-size: 16px; gap: 10px; }
+.app-notes .note.big .answers .a-del { opacity: .4; }
+.app-notes .v-bar { position: absolute; top: 12px; right: 12px; display: flex; align-items: center; gap: 4px; }
+.app-notes .note.big .n-tools { position: static; opacity: 1; }
+.app-notes .v-close {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, .08);
+  color: inherit;
+  font-size: 16px;
+}
+.app-notes .v-close:hover { background: rgba(0, 0, 0, .16); }
+
+.app-notes .reply {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px dashed rgba(0, 0, 0, .2);
+}
+.app-notes .reply textarea {
+  width: 100%;
+  min-height: 84px;
+  padding: 10px 12px;
+  border: 1px solid rgba(0, 0, 0, .15);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .55);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.5;
+  resize: none;
+  overflow: hidden;
+}
+.app-notes .reply textarea::placeholder { color: rgba(0, 0, 0, .4); }
+.app-notes .reply-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.app-notes .dots { display: flex; gap: 4px; }
+.app-notes .dot {
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: 2px solid rgba(255, 255, 255, .9);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .15);
+}
+.app-notes .dot.on { box-shadow: 0 0 0 2px var(--ink); }
+
+/* --- окно создания листочка --- */
+.app-notes .sheet {
+  width: min(460px, 100%);
+  padding: 24px;
+  border-radius: 18px;
+  background: var(--paper);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.app-notes .sheet-title { margin: 0; font-family: var(--title-font); font-weight: 400; font-size: 30px; color: var(--palace); }
+.app-notes .preview { transform: none; }
+.app-notes .preview input, .app-notes .preview textarea {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  resize: vertical;
+}
+.app-notes .preview input::placeholder, .app-notes .preview textarea::placeholder { color: inherit; opacity: .4; }
+.app-notes .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; color: #5d524b; }
+.app-notes .swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.app-notes .swatch {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.app-notes .swatch.on { box-shadow: 0 0 0 3px var(--palace); }
+.app-notes .actions { display: flex; justify-content: flex-end; gap: 10px; }
+
+/* --- «точно?» — своё окошко вместо браузерного confirm --- */
+.app-notes .ask { width: min(360px, 100%); text-align: center; }
+.app-notes .ask p { margin: 4px 0; font-size: 17px; }
+.app-notes .ask .actions { justify-content: center; }
+
+/* пальцем: навести нечем, поэтому инструменты видны всегда, а мелкие кнопки крупнее (или ловят нажатие шире, чем выглядят) */
+@media (hover: none) {
+  .app-notes .n-tools { opacity: 1; }
+}
+@media (pointer: coarse) {
+  .app-notes .n-tools { top: 0; right: 2px; }
+  .app-notes .n-tools button { min-width: 40px; min-height: 40px; }
+  .app-notes .v-close { width: 40px; height: 40px; }
+  .app-notes .note.big .n-title { margin-right: 110px; }
+  .app-notes .a-del, .app-notes .swatch, .app-notes .dot { position: relative; }
+  .app-notes .a-del::after, .app-notes .swatch::after, .app-notes .dot::after { content: ""; position: absolute; inset: -4px; }
+  .app-notes .a-del::after { inset: -9px -7px; }
+  .app-notes .dots { gap: 10px; }
+  .app-notes .dot { width: 26px; height: 26px; }
+  .app-notes .dot::after { inset: -7px -5px; }
+  .app-notes .preview textarea { font-size: 16px; } /* мельче 16px — iPhone приближает страницу при вводе */
+}
+
+@container notes (max-width: 560px) {
+  .app-notes .wall-title { font-size: 44px; }
+  .app-notes .notes { grid-template-columns: minmax(0, 1fr); }
+  .app-notes .notes .note { height: 260px; }
+  .app-notes .n-tools { opacity: 1; }
+  .app-notes .viewer { padding: 0; }
+  .app-notes .note.big { min-height: 100%; padding: 56px 18px 22px; border-radius: 0; }
+  .app-notes .note.big::before { display: none; }
+  .app-notes .note.big .n-title { margin-right: 0; font-size: 34px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-notes .note, .app-notes .n-tools { transition: none; }
+}

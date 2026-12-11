@@ -1,0 +1,71 @@
+// Слои поверх комнаты: рабочий стол компьютера, окна, письмо. Закрываются крестиком, Esc и кнопкой «назад» в браузере и на телефоне.
+export interface Layer {
+  readonly el: HTMLElement;
+  readonly closed: boolean;
+  close(): void;
+}
+interface Entry extends Layer { closed: boolean; onClose?: () => void; opener: Element | null }
+
+const host = document.getElementById('ui')!;
+const stack: Entry[] = [];
+const watchers = new Set<(count: number) => void>();
+const notify = (): void => { for (const fn of watchers) fn(stack.length); };
+
+function drop(): void {
+  const entry = stack.pop();
+  if (!entry) return;
+  entry.closed = true;
+  entry.el.remove();
+  try { entry.onClose?.(); } catch (err) { console.warn(err); }
+  if (entry.opener instanceof HTMLElement && entry.opener.isConnected) entry.opener.focus();
+  notify();
+}
+
+// каждый слой — запись в истории: «назад» закрывает верхний слой, а не уводит с сайта
+addEventListener('popstate', e => {
+  const depth = Number((e.state as { layers?: number } | null)?.layers ?? 0);
+  while (stack.length > depth) drop();
+});
+addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || e.defaultPrevented || !stack.length || document.querySelector('.modal')) return;
+  e.preventDefault();
+  stack[stack.length - 1].close();
+});
+
+export function openLayer(className: string, options: { hash?: string; label?: string; onClose?: () => void } = {}): Layer {
+  const el = document.createElement('section');
+  el.className = 'layer ' + className;
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-modal', 'true');
+  if (options.label) el.setAttribute('aria-label', options.label);
+  host.append(el);
+  const entry: Entry = {
+    el, closed: false, onClose: options.onClose, opener: document.activeElement,
+    close() { const i = stack.indexOf(entry); if (i >= 0) history.go(i - stack.length); },
+  };
+  stack.push(entry);
+  history.pushState({ layers: stack.length }, '', options.hash ? '#' + options.hash : location.href);
+  notify();
+  return entry;
+}
+
+/** Сообщает, сколько слоёв открыто: комната под ними замирает и не ловит нажатия. Возвращает отписку. */
+export function onLayers(fn: (count: number) => void): () => void {
+  watchers.add(fn);
+  return () => { watchers.delete(fn); };
+}
+
+/** Что было в адресе после # при входе (например #letter), и чистая отправная точка истории. */
+export function takeStartHash(): string {
+  const raw = location.hash.slice(1);
+  const old = new URLSearchParams(raw), tune = old.get('g');
+  if (tune) {   // старая ссылка на мелодию выглядела как …#n=имя&g=рисунок — переводим в новый вид, чтобы она открылась
+    const query = new URLSearchParams(location.search);
+    query.set('tune', tune);
+    query.set('name', old.get('n') ?? '');
+    history.replaceState({ layers: 0 }, '', location.pathname + '?' + query.toString());
+    return 'paint';
+  }
+  history.replaceState({ layers: 0 }, '', location.pathname + location.search);
+  try { return decodeURIComponent(raw); } catch { return ''; }
+}
