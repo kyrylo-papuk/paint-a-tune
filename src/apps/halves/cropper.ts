@@ -1,11 +1,11 @@
 // Рамка 3:4 для моей половинки: фото двигают, приближают, зеркалят и поворачивают, пока жест не встанет вплотную к внутреннему краю.
 import { t } from '@/core/i18n';
 import type { Who } from '@/core/session';
-import { store } from '@/core/store';
 import type { ModalHost } from './dialog';
 import { btn, el, ICON } from './dom';
-import { clampCrop, coverScale, drawCrop, freeCanvas, HALF_H, HALF_W, isPicture, loadPhoto, renderHalf, type Crop, type Turn } from './image';
+import { clampCrop, coverScale, drawCrop, freeCanvas, HALF_H, HALF_W, loadPhoto, renderHalf, type Crop, type Turn } from './image';
 import type { Challenge, Halves } from './model';
+import { partnerPane } from './partner';
 
 const MAX_ZOOM = 4;
 /** Через сколько сказать, что сохранение затянулось: без сети запись в базу не падает, а молча ждёт. */
@@ -31,7 +31,7 @@ export function openCropper(host: ModalHost, state: Halves, o: CropperOptions): 
   const id = o.challenge.id, pointers = new Map<number, Point>();
   const crop: Crop = { turn: 0, flip: false, scale: 1, cx: HALF_W / 2, cy: HALF_H / 2 };
   let photo: HTMLCanvasElement | null = null, busy = false, cancelled = false, frame = 0, slowTimer = 0;
-  let partnerShown: string | null | undefined;
+  let showPartner: (blob: string | null) => void = () => {};
 
   const cancel = (): void => { cancelled = true; modal.close(); };
   const modal = host.open({
@@ -246,31 +246,8 @@ export function openCropper(host: ModalHost, state: Halves, o: CropperOptions): 
     }
   };
 
-  // ---------- вторая половинка рядом: по ней и выравниваем свою ----------
-  const ghost = (): void => {
-    theirs.classList.remove('is-loading');
-    theirs.replaceChildren(el('p', 'hv-ghost', t('halvesGhost', { name: o.partner })));
-  };
-  function showPartner(blob: string | null): void {
-    if (blob === partnerShown) return;
-    partnerShown = blob;
-    if (!blob) return ghost();
-    theirs.classList.add('is-loading');
-    theirs.replaceChildren();
-    store.getBlob(blob).then(url => {
-      if (modal.closed || partnerShown !== blob) return;
-      if (!isPicture(url)) return ghost();
-      const img = new Image();
-      img.alt = t('halvesHalfOf', { name: o.partner });
-      img.draggable = false;
-      img.src = url;
-      theirs.classList.remove('is-loading');
-      theirs.replaceChildren(img);
-    }).catch(err => {
-      console.warn(err);
-      if (!modal.closed && partnerShown === blob) ghost();
-    });
-  }
+  // вторая половинка рядом: по ней и выравниваем свою
+  showPartner = partnerPane(theirs, modal, o.partner);
 
   modal.el.append(sheet);
   showPartner(state.pics[id]?.[o.other]?.blob ?? null);

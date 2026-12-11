@@ -5,6 +5,7 @@ import { t, translate } from '@/core/i18n';
 import { newId } from '@/core/ids';
 import { session, type Who } from '@/core/session';
 import { store, type Data } from '@/core/store';
+import { canShoot, openCamera } from './camera';
 import { openCropper } from './cropper';
 import { createModalHost } from './dialog';
 import { btn, el, ICON } from './dom';
@@ -255,23 +256,40 @@ export function mount(root: HTMLElement): () => void {
     host.sync(next);
   }
 
-  // ---------- моя половинка: выбрать фото, подогнать, сохранить ----------
+  // ---------- моя половинка: снять или выбрать фото, подогнать, сохранить ----------
+  /** Сразу камера — сняться можно тут же; из неё же есть ход в галерею. Нет у страницы камеры — сразу галерея. */
   function pick(id: string): void {
+    const ch = find(id);
+    if (!ch || !state) return;
+    if (!canShoot()) return browse(id);
+    openCamera(host, state, {
+      challenge: ch, me, other, partner: names[other],
+      shot: photo => fit(id, photo),
+      browse: () => browse(id),
+      gone: () => toast(t('halvesGone')),
+    });
+  }
+  function browse(id: string): void {
     picking = id;
     file.value = ''; // иначе повторный выбор того же файла не даст события
     file.click();
   }
   file.onchange = () => {
-    const photo = file.files?.[0], ch = picking ? find(picking) : undefined;
+    const photo = file.files?.[0], id = picking;
     picking = null;
-    if (!photo || !ch || !state) return;
+    if (photo && id) fit(id, photo);
+  };
+  /** Снимок или фото из галереи — в рамку: подвинуть к внутреннему краю и сохранить. */
+  function fit(id: string, photo: Blob): void {
+    const ch = find(id);
+    if (!ch || !state) return;
     openCropper(host, state, {
       challenge: ch, me, other, partner: names[other], file: photo,
       save: (dataUrl, cancelled) => saveMine(ch.id, dataUrl, cancelled),
       failed: () => toast(t('halvesOpenFailed')),
       gone: () => toast(t('halvesGone')),
     });
-  };
+  }
 
   async function saveMine(id: string, dataUrl: string, cancelled: () => boolean): Promise<void> {
     const blob = await store.putBlob(dataUrl);

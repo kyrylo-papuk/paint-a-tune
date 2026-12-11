@@ -1,12 +1,14 @@
-// Квартира — второй «режим» той же игры: из картинки комнаты выходим в дом, где мы человечки и ходим сами.
-// Этот кусок грузится, только когда в квартиру заходят в первый раз: картинки, сцена, связь двух телефонов.
+// Дом — второй «режим» той же игры: из картинки комнаты выходим туда, где мы человечки и ходим сами.
+// Мест два: загородный домик и городская квартира. Этот кусок грузится, только когда в дом заходят в первый раз: картинки, сцена, связь двух телефонов.
 import * as Phaser from 'phaser';
 import bitsArt from '@/assets/home/bits.png';
 import chibiA from '@/assets/home/chibi-a.png';
 import chibiB from '@/assets/home/chibi-b.png';
-import overArt from '@/assets/home/home-over.png';
-import homeArt from '@/assets/home/home.png';
-import { bits, home } from './data';
+import cityOver from '@/assets/home/city-over.png';
+import cityArt from '@/assets/home/city.png';
+import villageOver from '@/assets/home/village-over.png';
+import villageArt from '@/assets/home/village.png';
+import { PLACE_IDS, bits, places, type PlaceId } from './data';
 import { HomeScene } from './HomeScene';
 import { HomeLink } from './link';
 import { HomeUi } from './ui';
@@ -17,6 +19,9 @@ export interface Home {
   setCovered(covered: boolean): void;
 }
 
+/** У каждого места две картинки: оно само (уже со светом) и лист вещей, которые рисуются поверх человечков или движутся. */
+const ART: Record<PlaceId, [string, string]> = { village: [villageArt, villageOver], city: [cityArt, cityOver] };
+
 const picture = (src: string): Promise<HTMLImageElement> => new Promise((ok, fail) => {
   const img = new Image();
   img.onload = () => ok(img);
@@ -24,18 +29,23 @@ const picture = (src: string): Promise<HTMLImageElement> => new Promise((ok, fai
   img.src = src;
 });
 
-/** Картинки квартиры — пиксельные: увеличиваются без сглаживания, в отличие от большой картинки комнаты. */
+/** Картинки дома — пиксельные: увеличиваются без сглаживания, в отличие от большой картинки комнаты. */
 async function loadArt(textures: Phaser.Textures.TextureManager): Promise<void> {
-  if (textures.exists('home')) return;
-  const [room, over, a, b, small] = await Promise.all([homeArt, overArt, chibiA, chibiB, bitsArt].map(picture));
+  if (textures.exists('home-bits')) return;
+  // сначала всё скачать, потом всё разом отдать игре: оборвалась связь — не останется половины картинок, и вход можно повторить
+  const [a, b, small] = await Promise.all([chibiA, chibiB, bitsArt].map(picture));
+  const rooms = await Promise.all(PLACE_IDS.map(id => Promise.all(ART[id].map(picture))));
   const crisp = (texture: Phaser.Textures.Texture | null): Phaser.Textures.Texture | null => {
     texture?.setFilter(Phaser.Textures.FilterMode.NEAREST);
     return texture;
   };
-  crisp(textures.addImage('home', room));
-  const things = crisp(textures.addImage('home-over', over));
-  for (const item of home.over) things?.add(item.key, 0, ...item.frame);
-  home.fire.frames.forEach((frame, i) => things?.add('fire-' + i, 0, ...frame));
+  PLACE_IDS.forEach((id, i) => {
+    const d = places[id].d, [room, over] = rooms[i];
+    crisp(textures.addImage('place-' + id, room));
+    const things = crisp(textures.addImage('place-' + id + '-over', over));
+    for (const item of d.over) things?.add(item.key, 0, ...item.frame);
+    for (const anim of d.anims) anim.frames.forEach((frame, n) => things?.add(anim.key + '-' + n, 0, ...frame));
+  });
   crisp(textures.addSpriteSheet('chibi-a', a, { frameWidth: 16, frameHeight: 16 }));
   crisp(textures.addSpriteSheet('chibi-b', b, { frameWidth: 16, frameHeight: 16 }));
   const little = crisp(textures.addImage('home-bits', small));

@@ -3,7 +3,7 @@
 #   b — она: длинные чёрные волосы с чёлкой, светлая кожа, белый верх (основа — Princess, без банта)
 # Получается: src/assets/home/chibi-a.png и chibi-b.png — по 4 строки (вниз, вверх, влево, вправо),
 # в строке 4 кадра шага (первый — стоит) и пятый — с закрытыми глазами (сон, поцелуй);
-# src/assets/home/bits.png — облачка-эмоции, сердечки, кот и значки для кнопок; их места записываются в src/game/home/bits.json.
+# src/assets/home/bits.png — облачка-эмоции, сердечки, кот, пар и значки для кнопок; их места записываются в src/game/home/bits.json.
 # Запуск: python tools/chibi_build.py [папка для проверочных картинок]
 import json
 import os
@@ -269,6 +269,30 @@ bits['frame'] = icon(['ooooooooooooo',      # картина на стене —
                       'owwwwwwwwwwwo',
                       'ooooooooooooo'],
                      {'o': INK, 'w': rgb('#c9955c'), 'n': rgb('#3b3f8f'), 'y': rgb('#ffe9a6'), 's': rgb('#cfd6ff'), 'g': rgb('#1f2350')})
+bits['city'] = icon(['......ooo....',      # ночной город — «поехали в городскую квартиру»
+                     '......oyo....',
+                     '.ooo..obo....',
+                     '.oyo..oyo.ooo',
+                     '.obo..obo.oyo',
+                     '.oyooooyo.obo',
+                     '.oboyboboooyo',
+                     '.oyobyoyoyobo',
+                     '.oboyboboboyo',
+                     '.oyobyoyoyobo',
+                     'ooooooooooooo'],
+                    {'o': INK, 'y': rgb('#ffe9a6'), 'b': rgb('#4a4fa8')})
+bits['house'] = icon(['......o......',     # домик с трубой — «поехали за город»
+                      '.....oro..oo.',
+                      '....orrro.oo.',
+                      '...orrrrroo..',
+                      '..orrrrrrro..',
+                      '.orrrrrrrrro.',
+                      'ooooooooooooo',
+                      '.owwwwwwwwwo.',
+                      '.owyywwoowwo.',
+                      '.owyywwodwwo.',
+                      '.ooooooooooo.'],
+                     {'o': INK, 'r': rgb('#c2604a'), 'w': rgb('#e9cfa6'), 'y': rgb('#ffe9a6'), 'd': rgb('#8a553f')})
 
 atlas = Image.new('RGBA', (sum(img.size[0] + 1 for img in bits.values()), max(img.size[1] for img in bits.values())), (0, 0, 0, 0))
 frames, x = {}, 0

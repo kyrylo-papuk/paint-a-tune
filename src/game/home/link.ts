@@ -2,14 +2,16 @@
 //   home/a, home/b     — куда человечек идёт или где стоит (клетка) и чем занят;
 //   home/on, home/seen — кто сейчас в квартире и когда последний раз подавал знак;
 //   home/say           — последнее «событие»: поцелуй или облачко;
-//   home/kisses        — сколько раз поцеловали того, кого не было дома.
+//   home/kisses        — сколько раз поцеловали того, кого не было дома;
+//   home/place         — где мы сейчас: в домике или в городской квартире. Место общее: один позвал — переехали оба.
 // Пишется только намерение («иду в клетку 5, 7»), дорогу каждый телефон рисует сам — так за минуту набегает несколько записей, а не сотни.
 import { session, type Who } from '@/core/session';
 import { store } from '@/core/store';
 import type { Act } from './Actor';
-import { home } from './data';
+import { isPlaceId, places, type PlaceId } from './data';
 
-export interface Pose { x: number; y: number; act: Act; at: number }
+/** p — в каком месте это записано (нет — в домике: так писала первая версия). */
+export interface Pose { x: number; y: number; act: Act; at: number; p?: PlaceId }
 export interface Signal { k: 'kiss' | 'emote'; v?: string; n: number; at: number }
 interface Branch {
   a?: Pose;
@@ -18,6 +20,7 @@ interface Branch {
   seen?: Partial<Record<Who, number>>;
   say?: Partial<Record<Who, Signal>>;
   kisses?: Partial<Record<Who, number>>;
+  place?: PlaceId;
 }
 
 const TICK = 5_000;     // как часто проверяем, не пропал ли второй
@@ -28,10 +31,11 @@ const FRESH = 8_000;    // события старше этого не пока�
 
 const quiet = (work: Promise<void>): void => { work.catch(err => console.warn('home sync', err)); };   // связь оборвалась — квартира работает дальше, просто без второго
 
-const isPose = (v: unknown): v is Pose => {
-  const p = v as Pose | null;
-  return !!p && Number.isInteger(p.x) && Number.isInteger(p.y) && p.x >= 0 && p.y >= 0 && p.x < home.cols && p.y < home.rows
-    && (p.act === 'stand' || p.act === 'bed' || p.act === 'desk');
+/** Запись годится, только если она про это место: клетка в его пределах, занятие — из тех, что в нём есть. */
+const isPose = (v: unknown, where: PlaceId): v is Pose => {
+  const p = v as Pose | null, place = places[where];
+  return !!p && (p.p ?? 'village') === where && Number.isInteger(p.x) && Number.isInteger(p.y) && p.x >= 0 && p.y >= 0 && p.x < place.d.cols && p.y < place.d.rows
+    && (p.act === 'stand' || (typeof p.act === 'string' && !!place.spot(p.act)));
 };
 
 export class HomeLink {
@@ -44,6 +48,10 @@ export class HomeLink {
   onSignal: (signal: Signal) => void = () => {};
   /** сколько раз меня поцеловали, пока меня не было */
   onKisses: (count: number) => void = () => {};
+  /** мы теперь в другом месте; moved — второй позвал туда прямо сейчас (а не так было записано к нашему приходу) */
+  onPlace: (place: PlaceId, moved: boolean) => void = () => {};
+  /** где мы сейчас */
+  place: PlaceId = 'village';
 
   private readonly me = session.me;
   private readonly other = session.other;
@@ -93,7 +101,7 @@ export class HomeLink {
 
   get mateOnline(): boolean { return this.online === true; }
   /** где второй был, когда мы последний раз о нём слышали */
-  get matePose(): Pose | null { const p = this.last[this.other]; return isPose(p) ? p : null; }
+  get matePose(): Pose | null { const p = this.last[this.other]; return isPose(p, this.place) ? p : null; }
 
   private mark(on: boolean): void {
     quiet(store.update('home', { ['on/' + this.me]: on, ['seen/' + this.me]: store.now() }));
@@ -114,10 +122,17 @@ export class HomeLink {
 
   private take(branch: Branch): void {
     this.last = branch;
+    // сначала — где мы: от этого зависит, как понимать всё остальное
+    const place = isPlaceId(branch.place) ? branch.place : 'village';
+    if (place !== this.place) {
+      this.place = place;
+      this.poseKey = this.sent = '';   // прежние клетки остались в прежнем месте
+      this.onPlace(place, this.started);
+    }
     if (!this.started) {
       this.started = true;
       const mine = branch[this.me];
-      this.onMine(isPose(mine) ? mine : null);
+      this.onMine(isPose(mine, place) ? mine : null);
       const kisses = Number(branch.kisses?.[this.me]) || 0;
       if (kisses > 0) {
         this.onKisses(kisses);
@@ -129,7 +144,7 @@ export class HomeLink {
     if (branch.on?.[this.me] === false && !document.hidden && Date.now() - this.beatAt > 2000) this.beat();
     this.judge();
     const pose = branch[this.other];
-    if (isPose(pose)) {
+    if (isPose(pose, place)) {
       const key = `${pose.x},${pose.y},${pose.act},${pose.at}`;
       if (key !== this.poseKey) {
         const first = this.poseKey === '';
@@ -149,7 +164,15 @@ export class HomeLink {
     const key = `${x},${y},${act}`;
     if (key === this.sent) return;
     this.sent = key;
-    quiet(store.set('home/' + this.me, { x, y, act, at: store.now() }));
+    quiet(store.set('home/' + this.me, { x, y, act, at: store.now(), p: this.place } satisfies Pose));
+  }
+
+  /** Позвал в другое место: переезжаем оба. Свою новую клетку сцена запишет следом. */
+  move(place: PlaceId): void {
+    if (place === this.place) return;
+    this.place = place;
+    this.poseKey = this.sent = '';
+    quiet(store.set('home/place', place));
   }
 
   /** Событие для второго телефона: поцелуй или облачко над головой. */

@@ -6,3 +6,4 @@ private/
 # сборка
 node_modules/
 dist/
+__pycache__/

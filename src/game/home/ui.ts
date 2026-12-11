@@ -1,4 +1,4 @@
-// Кнопки квартиры поверх игры: кто дома, выход обратно в картинку, «поцеловать», «в кровать» и облачка-эмоции.
+// Кнопки дома поверх игры: кто дома, переезд между домиком и городской квартирой, выход обратно в картинку, «поцеловать», «в кровать» и облачка-эмоции.
 // Это обычные кнопки страницы: текст остаётся чётким при любом масштабе, а с клавиатуры до них можно дойти Tab.
 import bitsArt from '@/assets/home/bits.png';
 import chibiA from '@/assets/home/chibi-a.png';
@@ -6,7 +6,7 @@ import chibiB from '@/assets/home/chibi-b.png';
 import { t } from '@/core/i18n';
 import { session } from '@/core/session';
 import { read, write } from '@/core/storage';
-import { bits } from './data';
+import { bits, type PlaceId } from './data';
 import './texts';
 import './home.css';
 
@@ -31,6 +31,8 @@ function paint(el: HTMLElement, name: string): void {
 
 export class HomeUi {
   onExit: () => void = () => {};
+  /** «поехали в другое место» */
+  onTravel: () => void = () => {};
   onKiss: () => void = () => {};
   onBed: () => void = () => {};
   onEmote: (name: string) => void = () => {};
@@ -39,13 +41,14 @@ export class HomeUi {
   private readonly who: HTMLElement;
   private readonly bed: HTMLButtonElement;
   private readonly bedLabel: HTMLElement;
+  private readonly go: HTMLButtonElement;
   private readonly toastEl: HTMLElement;
   private readonly hintEl: HTMLElement;
   private readonly edge: HTMLButtonElement;
   private toastTimer = 0;
   private hintTimer = 0;
   private whoText = '';
-  private inBed: boolean | null = null;
+  private seated: boolean | null = null;
   private edgePos = '';
 
   constructor(host: HTMLElement) {
@@ -53,7 +56,7 @@ export class HomeUi {
     root.className = 'home-ui';
     root.hidden = true;
     root.innerHTML = `
-      <div class="home-top"><span class="home-who" role="status"></span><span class="home-gap"></span><button type="button" class="home-btn home-exit"><i data-pic="frame"></i><span></span></button></div>
+      <div class="home-top"><span class="home-who" role="status"></span><span class="home-gap"></span><button type="button" class="home-btn home-go"><i></i><span></span></button><button type="button" class="home-btn home-exit"><i data-pic="frame"></i><span></span></button></div>
       <p class="home-toast" role="status" hidden></p>
       <button type="button" class="home-edge" hidden><i class="home-face"></i></button>
       <p class="home-hint" hidden></p>
@@ -69,7 +72,10 @@ export class HomeUi {
     this.edge = q<HTMLButtonElement>('.home-edge');
     const exit = q<HTMLButtonElement>('.home-exit'), kiss = q<HTMLButtonElement>('[data-do="kiss"]'), bed = q<HTMLButtonElement>('[data-do="bed"]');
     exit.lastElementChild!.textContent = t('homeLeave');
+    exit.setAttribute('aria-label', t('homeLeave'));
     exit.onclick = () => this.onExit();
+    this.go = q<HTMLButtonElement>('.home-go');
+    this.go.onclick = () => this.onTravel();
     for (const el of root.querySelectorAll<HTMLElement>('[data-pic]')) paint(el, el.dataset.pic!);
     kiss.querySelector('.home-lbl')!.textContent = t('homeKiss');
     kiss.setAttribute('aria-label', t('homeKiss'));
@@ -77,7 +83,7 @@ export class HomeUi {
     this.bed = bed;
     this.bedLabel = bed.querySelector<HTMLElement>('.home-lbl')!;
     bed.onclick = () => this.onBed();
-    this.setInBed(false);
+    this.setSeated(false);
 
     const emotes = q('.home-emotes');
     for (const [name, label] of EMOTES) {
@@ -129,14 +135,26 @@ export class HomeUi {
     this.who.dataset.state = state;
   }
 
-  setInBed(inBed: boolean): void {
-    if (inBed === this.inBed) return;
-    this.inBed = inBed;
-    const label = t(inBed ? 'homeUp' : 'homeBed');
+  /** Кнопка «в кровать» становится «встать», когда мы где-то устроились: лежим, сидим, стоим под душем. */
+  setSeated(seated: boolean): void {
+    if (seated === this.seated) return;
+    this.seated = seated;
+    const label = t(seated ? 'homeUp' : 'homeBed');
     this.bedLabel.textContent = label;
     this.bed.setAttribute('aria-label', label);
-    this.bed.classList.toggle('is-on', inBed);   // на телефоне подписи нет — видно по самой кнопке, что сейчас лежим
+    this.bed.classList.toggle('is-on', seated);   // на телефоне подписи нет — видно по самой кнопке, что сейчас не стоим
   }
+
+  /** Где мы сейчас: кнопка переезда зовёт в другое место. */
+  setPlace(place: PlaceId): void {
+    const label = t(place === 'village' ? 'homeToCity' : 'homeToVillage');
+    paint(this.go.firstElementChild as HTMLElement, place === 'village' ? 'city' : 'house');
+    this.go.lastElementChild!.textContent = label;
+    this.go.setAttribute('aria-label', label);
+  }
+
+  /** Пока едем, кнопка переезда не нажимается. */
+  setTravelling(on: boolean): void { this.go.disabled = on; }
 
   toast(text: string): void {
     clearTimeout(this.toastTimer);

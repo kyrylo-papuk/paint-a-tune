@@ -1,6 +1,8 @@
-// Квартира: вид сверху, мы двое — маленькие человечки. Своего ведёшь пальцем (или стрелками), второго — тот, кто за другим телефоном.
-// Если его сейчас нет, человечек живёт сам: бродит по дому, ночью (по часам своего города) спит, приходит обниматься.
-// Нажал на второго — подошёл и поцеловал; лёг в кровать, и второй лёг — обнимаются.
+// Дом: вид сверху, мы двое — маленькие человечки. Своего ведёшь пальцем (или стрелками), второго — тот, кто за другим телефоном.
+// Мест два — загородный домик и городская квартира. Где мы сейчас, решаем вместе: один позвал — переехали оба.
+// Если второго сейчас нет, его человечек живёт сам: бродит, ночью (по часам своего города) спит, приходит посидеть рядом.
+// Нажал на второго — подошёл и поцеловал. Кровать, диван, стол, коврик у огня, душ — «места на двоих»: устроились оба — обнимаются.
+// Какие это места и как в них сидят, записано в данных места (data.ts): сцена про «кровать» или «диван» ничего не знает.
 import * as Phaser from 'phaser';
 import { clocks } from '@/config';
 import { t } from '@/core/i18n';
@@ -8,7 +10,7 @@ import { session, type Who } from '@/core/session';
 import { store } from '@/core/store';
 import { makeTextures } from '../textures';
 import { Actor, type Act } from './Actor';
-import { DOWN, LEFT, RIGHT, T, UP, feet, home, inCells, inRect, lightAt, type Dir, type Rect } from './data';
+import { DOWN, LEFT, RIGHT, UP, inRect, places, type Dir, type Place, type PlaceId, type Spot } from './data';
 import type { HomeLink, Pose, Signal } from './link';
 import { findPath, isFree, makeGrid, nearestFree, reachFrom, type Cell, type Grid } from './path';
 import { EMOTES, type HomeUi, type Presence } from './ui';
@@ -18,10 +20,11 @@ const TAP_MOVE = 10;     // на сколько CSS-пикселей можно 
 const HOLD_MS = 240;     // держишь дольше — человечек идёт за пальцем
 const STEER_MS = 110;
 const REPORT_MS = 350;   // не чаще этого рассказываем второму телефону, куда идём, пока ведём пальцем
+const NAP_MS = 5000;     // столько лежит один — и засыпает
+const FADE_MS = 240;     // переезд: столько темнеет занавес и столько же светлеет
+const CAT_SPEED = 46;    // кот идёт на колени чуть медленнее человечка
+const INK = '#201729';   // самый тёмный цвет рисунка
 const KEYS: Record<string, string> = { ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r' };
-const CAT: Rect = [home.cat.x - 9, home.cat.y - 15, 18, 16];
-/** Где кончаются стены квартиры: дальше на картинке только темнота. */
-const EDGE = { left: 8, top: 16, right: home.width - 8, bottom: home.height - 8 };
 
 const same = (a: Cell, b: Cell): boolean => a[0] === b[0] && a[1] === b[1];
 const towards = (dx: number, dy: number): Dir => (Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? LEFT : RIGHT) : dy < 0 ? UP : DOWN);
@@ -50,8 +53,12 @@ export interface HomeOptions {
 export class HomeScene extends Phaser.Scene {
   private me!: Actor;
   private mate!: Actor;
-  private readonly grid: Grid = makeGrid(home.grid);
-  private readonly reach: Uint8Array = reachFrom(this.grid, home.spawn.a);
+  /** где мы сейчас; вместе с местом меняются сетка клеток и всё нарисованное */
+  private place: Place = places.village;
+  private grid!: Grid;
+  private reach!: Uint8Array;
+  /** где кончаются стены: дальше на картинке только темнота */
+  private edge = { left: 0, top: 0, right: 0, bottom: 0 };
 
   // камера: сколько пикселей экрана в точке рисунка и куда она смотрит
   private zoom = 3;
@@ -62,31 +69,44 @@ export class HomeScene extends Phaser.Scene {
   private camSet = false;
 
   private covered = false;
-  /** лёг сам, в этот заход: только такие объятия идут в счёт тому, кого нет дома, — а не всякий раз, как я открываю квартиру, где мы уже лежим */
-  private laid = false;
+  /** устроился сам, в этот заход: только такие объятия идут в счёт тому, кого нет дома, — а не всякий раз, как я открываю дом, где мы уже лежим */
+  private joined = false;
   private finger: { id: number; x: number; y: number; at: number; moved: number; steer: boolean; last: number } | null = null;
   private readonly keys = new Set<string>();
   /** куда я иду и чем занят — ровно это и видит второй телефон; меняется только моими командами */
-  private intent: { cell: Cell; act: Act } = { cell: home.spawn[session.me], act: 'stand' };
+  private intent: { cell: Cell; act: Act } = { cell: [0, 0], act: 'stand' };
   private reportAt = 0;
   private reportDue = false;
+  /** сколько раз место рисовали заново: отложенное до переезда после него уже не показываем */
+  private built = 0;
+  /** переезд: занавес темнеет (out), место меняется, занавес светлеет */
+  private fade: { to: PlaceId; out: boolean; t: number } | null = null;
 
   // второй человечек
   private mateOnline = false;
   private mateKnown = false;
   private mateNight = false;
   private clockAt = 0;
-  private readonly npc = { next: 0, hold: 0, bedAt: 0, upAt: 0 };
+  /** жизнь человечка без хозяина: когда следующая прогулка, когда сесть и встать, какое дело он выбрал себе сам */
+  private readonly npc = { next: 0, hold: 0, sitAt: 0, upAt: 0, to: '', own: '', ownUntil: 0 };
   /** кто-то идёт целовать: ждём, пока оба окажутся рядом */
   private waitKiss: { from: Actor; until: number } | null = null;
+  /** устроились вдвоём — и где именно (имя места; под столом — имя «под столом») */
   private together = false;
+  private bond = '';
   private nextHeart = 0;
+  private leaveAt = 0;
   private readonly zzzAt = new Map<Actor, number>();
 
-  private fire!: Phaser.GameObjects.Image;
-  private cat!: Phaser.GameObjects.Image;
+  private cat: Phaser.GameObjects.Image | null = null;
+  private readonly catPos = { x: 0, y: 0 };
   private catUntil = 0;
+  private catInLap = false;
   private marker!: Phaser.GameObjects.Image;
+  private lure!: Phaser.GameObjects.Image;
+  private curtain!: Phaser.GameObjects.Rectangle;
+  /** то, что движется само: огонь, экран, вода в душе */
+  private readonly movers: { img: Phaser.GameObjects.Image; key: string; count: number; ms: number; when?: string }[] = [];
   private readonly glows: { img: Phaser.GameObjects.Image; base: number; flicker: number; seed: number }[] = [];
   private readonly bubbles = new Map<object, { img: Phaser.GameObjects.Image; name: string; until: number; at: () => [number, number] }>();
 
@@ -97,37 +117,21 @@ export class HomeScene extends Phaser.Scene {
   create(): void {
     makeTextures(this);
     this.ownTextures();
-    this.cameras.main.setBackgroundColor(home.void);
-    this.add.image(0, 0, 'home').setOrigin(0).setDepth(-100);
-    this.fire = this.add.image(home.fire.x, home.fire.y, 'home-over', 'fire-0').setOrigin(0).setDepth(-90);
-    for (const o of home.over) this.add.image(o.x, o.y, 'home-over', o.key).setOrigin(0).setDepth(o.base);
-    // свет уже нарисован на самой картинке; эти ореолы поверх — чтобы огонь и свечи «дышали»
-    for (const g of home.glows) {
-      const base = g.kind === 'fire' ? 0.2 : g.kind === 'screen' ? 0.09 : 0.12;
-      const img = this.add.image(g.x, g.y, 'fx-glow').setDisplaySize(g.r * 1.9, g.r * 1.65).setTint(Phaser.Display.Color.HexStringToColor(g.tint).color)
-        .setBlendMode(Phaser.BlendModes.ADD).setAlpha(base).setDepth(FX - 100);
-      this.glows.push({ img, base, flicker: this.opts.calm ? 0 : g.flicker, seed: Math.random() * 100 });
-    }
-    this.cat = this.add.image(home.cat.x, home.cat.y, 'home-bits', 'cat-sit').setOrigin(0.5, 1).setDepth(home.cat.y).setTint(lightAt(home.cat.x, home.cat.y - 6));
-    this.marker = this.add.image(0, 0, 'home-ring').setDepth(-50).setAlpha(0);
-    this.me = new Actor(this, session.me);
-    this.mate = new Actor(this, session.other);
-    this.me.place(home.spawn[session.me]);
-    this.mate.place(home.spawn[session.other]);
 
     const { link, ui } = this.opts;
-    link.onMine = pose => {   // где я был в прошлый раз; за компьютером уже не сижу — рабочий стол закрыт
-      const me = this.me;
-      this.settle(me, pose?.act === 'desk' ? { ...pose, act: 'stand' } : pose);
-      this.tell(me.act === 'bed' ? home.bed.from[me.who] : me.cell, me.act);
+    link.onMine = pose => {   // где я был в прошлый раз
+      this.settle(this.me, pose);
+      this.tell(this.spotOf(this.me)?.seats[this.me.who].from ?? this.me.cell, this.me.act);
     };
     link.onPose = (pose, first) => this.follow(pose, first);
     link.onPresence = online => this.presence(online);
     link.onSignal = signal => this.signal(signal);
     link.onKisses = count => this.kissed(count);
+    link.onPlace = (place, now) => this.called(place, now);
     ui.onKiss = () => this.kissMate();
     ui.onBed = () => this.bedToggle();
     ui.onEmote = name => this.say(name);
+    ui.onTravel = () => this.travel();
 
     this.input.on('pointerdown', this.down, this);
     this.input.on('pointermove', this.move, this);
@@ -137,6 +141,7 @@ export class HomeScene extends Phaser.Scene {
     this.scale.on('resize', this.layout, this);
     this.events.on(Phaser.Scenes.Events.WAKE, this.arrive, this);
     this.events.on(Phaser.Scenes.Events.SLEEP, this.depart, this);
+    this.build(places[link.place]);
     this.arrive();
   }
 
@@ -151,14 +156,132 @@ export class HomeScene extends Phaser.Scene {
       tex.refresh();
       tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
     };
-    make('home-shadow', ['..########..', '############', '############', '..########..'], home.void);
+    make('home-shadow', ['..########..', '############', '############', '..########..'], INK);
     make('home-ring', ['...######...', '.##......##.', '#..........#', '#..........#', '.##......##.', '...######...'], '#ffe9c4');
+  }
+
+  // ---------- место ----------
+
+  /** Нарисовать место заново: при входе и при переезде. Всё прежнее со сцены убирается, оба встают у входа. */
+  private build(place: Place): void {
+    this.tweens.killAll();
+    this.time.removeAllEvents();
+    this.built++;   // таймеры, заведённые в этом же кадре, removeAllEvents не снимает — их отсеет later()
+    for (const obj of [...this.children.list]) obj.destroy();
+    this.bubbles.clear();
+    this.zzzAt.clear();
+    this.glows.length = this.movers.length = 0;
+
+    const d = place.d, art = 'place-' + place.id, over = art + '-over';
+    this.place = place;
+    this.grid = makeGrid(d.grid);
+    this.reach = reachFrom(this.grid, d.spawn.a);
+    this.edge = { left: 8, top: 16, right: d.width - 8, bottom: d.height - 8 };
+    this.cameras.main.setBackgroundColor(d.void);
+    this.add.image(0, 0, art).setOrigin(0).setDepth(-100);
+    for (const a of d.anims) {
+      const img = this.add.image(a.x, a.y, over, a.key + '-0').setOrigin(0).setDepth(a.depth).setVisible(!a.when);
+      this.movers.push({ img, key: a.key, count: a.frames.length, ms: a.ms, when: a.when });
+    }
+    for (const o of d.over) this.add.image(o.x, o.y, over, o.key).setOrigin(0).setDepth(o.base);
+    // свет уже нарисован на самой картинке; эти ореолы поверх — чтобы огонь, свечи и экраны «дышали»
+    for (const g of d.glows) {
+      const base = g.kind === 'fire' ? 0.2 : g.kind === 'screen' ? 0.09 : 0.12;
+      const img = this.add.image(g.x, g.y, 'fx-glow').setDisplaySize(g.r * 1.9, g.r * 1.65).setTint(Phaser.Display.Color.HexStringToColor(g.tint).color)
+        .setBlendMode(Phaser.BlendModes.ADD).setAlpha(base).setDepth(FX - 100);
+      this.glows.push({ img, base, flicker: this.opts.calm ? 0 : g.flicker, seed: Math.random() * 100 });
+    }
+    this.cat = d.cat ? this.add.image(d.cat.x, d.cat.y, 'home-bits', 'cat-sit').setOrigin(0.5, 1) : null;
+    if (d.cat) [this.catPos.x, this.catPos.y] = [d.cat.x, d.cat.y];
+    this.catInLap = false;
+    this.catUntil = 0;
+    this.marker = this.add.image(0, 0, 'home-ring').setDepth(-50).setAlpha(0);
+    this.lure = this.add.image(0, 0, 'home-bits', 'love-small').setDepth(FX - 1).setVisible(false);
+    this.curtain = this.add.rectangle(d.width / 2, d.height / 2, d.width * 8, d.height * 16, Phaser.Display.Color.HexStringToColor(d.void).color).setDepth(FX + 500).setAlpha(0);
+    this.me = new Actor(this, session.me, place);
+    this.mate = new Actor(this, session.other, place);
+    this.settle(this.me, null);
+    this.settle(this.mate, null);
+
+    this.finger = null;
+    this.waitKiss = null;
+    this.together = false;
+    this.bond = '';
+    this.leaveAt = 0;
+    this.restNpc();
+    this.intent = { cell: d.spawn[session.me], act: 'stand' };
+    this.reportDue = false;
+    this.layout();
+    this.opts.ui.setPlace(place.id);
+  }
+
+  /** Кнопка переезда: зову в другое место — едем оба. */
+  private travel(): void {
+    if (!this.free()) return;
+    const to: PlaceId = this.place.id === 'village' ? 'city' : 'village';
+    this.opts.ui.dropHint();
+    this.opts.link.move(to);
+    this.startFade(to);
+  }
+
+  /** Второй позвал в другое место — или так было записано к нашему приходу (now = false). */
+  private called(id: PlaceId, now: boolean): void {
+    if (now) this.opts.ui.toast(t(id === 'city' ? 'homeMovedCity' : 'homeMovedVillage', { name: session.names[session.other] }));
+    if (now && !this.covered) {
+      if (id !== (this.fade?.to ?? this.place.id)) this.startFade(id);
+      return;
+    }
+    // при входе и под открытым слоем — без занавеса: игра в это время не рисует, он бы так и висел
+    this.endFade();
+    if (id !== this.place.id) this.switchTo(id, now);
+  }
+
+  private startFade(to: PlaceId): void {
+    this.fade = { to, out: true, t: 0 };
+    this.finger = null;
+    this.keys.clear();
+    this.reportDue = false;   // недосказанное про старое место уже ни к чему: связь считает, что мы в новом
+    this.me.stop();   // шёл к столу — уже не дойду: не открывать же компьютер посреди переезда
+    this.opts.ui.setTravelling(true);
+  }
+
+  private endFade(): void {
+    this.fade = null;
+    this.curtain.setAlpha(0);
+    this.opts.ui.setTravelling(false);
+  }
+
+  private fading(delta: number): void {
+    const fade = this.fade;
+    if (!fade) return;
+    fade.t += delta;
+    const k = Math.min(1, fade.t / FADE_MS);
+    if (!fade.out) {
+      this.curtain.setAlpha(1 - k);
+      if (k >= 1) this.endFade();
+      return;
+    }
+    this.curtain.setAlpha(k);
+    if (k < 1) return;
+    this.switchTo(fade.to, true);
+    this.fade = { to: fade.to, out: false, t: 0 };
+    this.curtain.setAlpha(1);   // занавес в новом месте — новый, и он уже опущен
+  }
+
+  /** Мы в другом месте: рисуем его. live — переехали сейчас: тогда встаю у входа и говорю об этом второму. */
+  private switchTo(id: PlaceId, live: boolean): void {
+    this.build(places[id]);
+    if (!live) return;   // при входе всех расставит то, что придёт следом: где я был, кто дома, где второй
+    this.tell(this.place.d.spawn[session.me], 'stand');
+    if (!this.mateKnown) return;
+    if (this.mateOnline) this.settle(this.mate, this.opts.link.matePose);   // где он встал в новом месте, могло прийти, пока темнел занавес
+    else this.alone();
   }
 
   // ---------- вход и выход ----------
 
   private arrive(): void {
-    this.laid = false;
+    this.joined = false;
     this.finger = null;
     this.keys.clear();
     this.waitKiss = null;
@@ -178,15 +301,26 @@ export class HomeScene extends Phaser.Scene {
     removeEventListener('keyup', this.keyUp);
     removeEventListener('blur', this.letGo);
     this.game.canvas.style.cursor = '';
-    // про последний шаг — досказать; а недоделанное (шёл к столу, шёл целовать) — бросить: иначе оно доделается само, когда вернусь
+    if (this.fade) {   // уходим посреди переезда: доделываем его сразу — без кадров занавес сам не доедет
+      const { to, out } = this.fade;
+      this.fade = null;
+      if (out) this.switchTo(to, true);
+      this.endFade();
+    }
+    // про последний шаг — досказать; а недоделанное (шёл к столу, прыгал на стул, целовался) — бросить:
+    // иначе оно доделается само, когда вернусь, — и человечек, допрыгнув до стула, откроет компьютер
     if (this.reportDue) this.tell(this.intent.cell, this.intent.act);
-    this.me.stop();
-    this.mate.stop();
+    for (const actor of [this.me, this.mate]) {
+      this.tweens.killTweensOf(actor);
+      actor.stop();
+      actor.lean = actor.lift = actor.busyUntil = 0;
+      if (actor.act === 'stand') actor.eyes = false;
+    }
     this.opts.ui.hide();
     this.opts.link.leave();
   }
 
-  /** Поверх квартиры открыт слой (рабочий стол компьютера): она замирает и не тратит батарею. */
+  /** Поверх дома открыт слой (рабочий стол компьютера): игра замирает и не тратит батарею. За столом при этом остаюсь сидеть. */
   setCovered(covered: boolean): void {
     if (covered === this.covered) return;
     this.covered = covered;
@@ -197,33 +331,29 @@ export class HomeScene extends Phaser.Scene {
       this.game.loop.sleep();
       return;
     }
-    // слой могли закрыть, когда из квартиры уже вышли: игру всё равно будим и нажатия возвращаем — иначе в следующий раз квартира встретит замершей
+    // слой могли закрыть, когда из дома уже вышли: игру всё равно будим и нажатия возвращаем — иначе в следующий раз дом встретит замершим
     this.game.loop.wake();
     this.input.enabled = true;
-    if (this.me.act === 'desk') {   // встал из-за компьютера
-      this.me.act = 'stand';
-      this.tell(this.me.cell, 'stand');
-    }
   }
 
   // ---------- камера ----------
 
   private layout(): void {
-    const cam = this.cameras.main, perCss = 1 / this.scale.zoom;
-    // точка рисунка — всегда целое число пикселей экрана; если квартира целиком не помещается, камера идёт за человечком
-    this.zoom = Math.max(Math.floor(Math.min(cam.width / home.width, cam.height / home.height)), Math.ceil(2.4 * perCss), 2);
+    const cam = this.cameras.main, perCss = 1 / this.scale.zoom, { width, height } = this.place.d;
+    // точка рисунка — всегда целое число пикселей экрана; если место целиком не помещается, камера идёт за человечком
+    this.zoom = Math.max(Math.floor(Math.min(cam.width / width, cam.height / height)), Math.ceil(2.4 * perCss), 2);
     cam.setZoom(this.zoom);
     this.camSet = false;
   }
 
   private aim(delta: number): void {
-    const cam = this.cameras.main, z = this.zoom, perCss = 1 / this.scale.zoom;
+    const cam = this.cameras.main, z = this.zoom, perCss = 1 / this.scale.zoom, edge = this.edge;
     const viewW = cam.width / z, viewH = cam.height / z;
-    const top = 92 * perCss / z, bottom = 64 * perCss / z;   // сверху и снизу — кнопки, под них квартиру не прячем
+    const top = 92 * perCss / z, bottom = 64 * perCss / z;   // сверху и снизу — кнопки, под них дом не прячем
     const pick = (want: number, lo: number, hi: number): number => (lo <= hi ? Phaser.Math.Clamp(want, lo, hi) : (lo + hi) / 2);
-    // считаем от стен квартиры, а не от краёв картинки: за стенами просто темнота, её не жалко отдать под кнопки
-    const tx = pick(this.me.x, EDGE.left + viewW / 2, EDGE.right - viewW / 2);
-    const ty = pick(this.me.y - 8, EDGE.top + viewH / 2 - top, EDGE.bottom + bottom - viewH / 2);
+    // считаем от стен, а не от краёв картинки: за стенами просто темнота, её не жалко отдать под кнопки
+    const tx = pick(this.me.x, edge.left + viewW / 2, edge.right - viewW / 2);
+    const ty = pick(this.me.y - 8, edge.top + viewH / 2 - top, edge.bottom + bottom - viewH / 2);
     if (this.camSet) {
       const k = 1 - Math.exp(-delta / 150);
       this.camX += (tx - this.camX) * k;
@@ -252,14 +382,14 @@ export class HomeScene extends Phaser.Scene {
   /** Отправить человечка в клетку в обход мебели. false — туда не дойти. */
   private go(actor: Actor, to: Cell, then?: () => void): boolean {
     const here = actor.cell;
-    const start = this.open(here) ? here : nearestFree(this.grid, ...inCells(actor.x, actor.y), this.reach, 5);
+    const start = this.open(here) ? here : nearestFree(this.grid, ...this.place.inCells(actor.x, actor.y), this.reach, 5);
     const path = start && findPath(this.grid, start, to);
     if (!start || !path) return false;
     actor.walk(start === here ? path : [start, ...path], then);
     return true;
   }
 
-  /** Короткий прыжок: в кровать и из неё. Занят до самого его конца, а не «по часам»: на слабом телефоне кадр может запоздать. */
+  /** Короткий прыжок: на своё место и с него. Занят до самого его конца, а не «по часам»: на слабом телефоне кадр может запоздать. */
   private hop(actor: Actor, x: number, y: number, done: () => void): void {
     actor.stop();
     actor.busyUntil = Infinity;
@@ -273,32 +403,51 @@ export class HomeScene extends Phaser.Scene {
     if (!this.opts.calm) this.tweens.add({ targets: actor, lift: 3, duration: 110, yoyo: true, ease: 'Sine.easeOut' });
   }
 
-  private toBed(actor: Actor, then?: () => void): void {
-    if (actor.act === 'bed') {
+  // ---------- места на двоих ----------
+
+  private spotOf(actor: Actor): Spot | undefined { return this.place.spot(actor.act); }
+  /** кровать этого места: туда ведёт кнопка и туда человечек уходит спать */
+  private get bed(): Spot | undefined { return this.place.d.spots.find(s => s.kind === 'lie'); }
+
+  /** Человечек устроился: сел, лёг, встал под душ — так, как записано для него в этом месте. */
+  private seat(actor: Actor, spot: Spot, since: number): void {
+    const seat = spot.seats[actor.who];
+    actor.act = spot.key;
+    actor.dir = seat.dir;
+    actor.since = since;
+    actor.sink = seat.sink ?? 0;
+    actor.turn = seat.turn ?? 0;
+    actor.show = seat.show ?? 0;
+    actor.z = seat.z ?? 0;
+    actor.stands = spot.kind === 'hug' || spot.kind === 'wash';
+  }
+
+  /** Дойти до места и устроиться; если сидел где-то ещё — сначала встать оттуда. */
+  private toSpot(actor: Actor, spot: Spot, then?: () => void): void {
+    if (actor.act === spot.key) {
       then?.();
       return;
     }
-    actor.act = 'stand';
-    const lie = (): void => {
-      const [x, y] = home.bed.slots[actor.who];
-      this.hop(actor, x, y, () => {
-        actor.act = 'bed';
-        actor.dir = DOWN;
-        actor.bedAt = this.time.now;
+    this.fromSpot(actor, () => {
+      const seat = spot.seats[actor.who];
+      const sit = (): void => this.hop(actor, seat.x, seat.y, () => {
+        this.seat(actor, spot, this.time.now);
+        if (!this.opts.calm) actor.turn = 0;   // на бок ложится не рывком: дальше его доворачивает posture()
         then?.();
       });
-    };
-    if (!this.go(actor, home.bed.from[actor.who], lie)) lie();
+      if (!this.go(actor, seat.from, sit)) sit();
+    });
   }
 
-  private fromBed(actor: Actor, then: () => void): void {
-    if (actor.act !== 'bed') {
+  private fromSpot(actor: Actor, then: () => void): void {
+    const spot = this.spotOf(actor);
+    if (!spot) {
       then();
       return;
     }
     actor.act = 'stand';
-    actor.eyes = false;
-    this.hop(actor, ...feet(home.bed.from[actor.who]), then);
+    actor.straighten();
+    this.hop(actor, ...this.place.feet(spot.seats[actor.who].from), then);
   }
 
   /** Поставить человечка сразу так, как записано: после входа, без ходьбы. */
@@ -306,18 +455,19 @@ export class HomeScene extends Phaser.Scene {
     this.tweens.killTweensOf(actor);
     actor.stop();
     actor.lean = actor.lift = actor.busyUntil = 0;
-    actor.eyes = false;
-    if (pose?.act === 'bed') {
-      [actor.x, actor.y] = home.bed.slots[actor.who];
-      actor.act = 'bed';
-      actor.dir = DOWN;
-      actor.bedAt = this.time.now - 60_000;   // лежит давно — уже спит
+    actor.straighten();
+    const spot = pose ? this.place.spot(pose.act) : undefined;
+    if (spot) {
+      const seat = spot.seats[actor.who];
+      actor.x = seat.x;
+      actor.y = seat.y;
+      this.seat(actor, spot, this.time.now - 60_000);   // устроился давно: в кровати — уже спит
       return;
     }
-    const cell: Cell = pose && this.open([pose.x, pose.y]) ? [pose.x, pose.y] : home.spawn[actor.who];
-    actor.place(cell);
-    actor.act = pose?.act === 'desk' ? 'desk' : 'stand';
-    actor.dir = actor.act === 'desk' ? UP : DOWN;
+    const cell: Cell = pose && this.open([pose.x, pose.y]) ? [pose.x, pose.y] : this.place.d.spawn[actor.who];
+    actor.put(cell);
+    actor.act = 'stand';
+    actor.dir = DOWN;
   }
 
   /** Довести человечка до того, что записано, — уже с ходьбой: так видно, как второй ходит по дому. */
@@ -325,21 +475,26 @@ export class HomeScene extends Phaser.Scene {
     this.tweens.killTweensOf(actor);   // что бы он ни делал (прыгал в кровать, целовался) — бросил и пошёл
     actor.lean = actor.lift = actor.busyUntil = 0;
     actor.eyes = false;
-    if (pose.act === 'bed') {
-      this.toBed(actor);
+    const spot = this.place.spot(pose.act);
+    if (spot) {
+      this.toSpot(actor, spot);
       return;
     }
-    const atDesk = pose.act === 'desk';
-    this.fromBed(actor, () => {
+    this.fromSpot(actor, () => {
       actor.act = 'stand';
-      const sit = atDesk ? (): void => { actor.act = 'desk'; actor.dir = UP; } : undefined;
-      if (!this.go(actor, [pose.x, pose.y], sit)) this.settle(actor, pose);
+      if (!this.go(actor, [pose.x, pose.y])) this.settle(actor, pose);
     });
   }
 
   // ---------- что делаю я ----------
 
-  private free(): boolean { return this.time.now >= this.me.busyUntil; }
+  private free(): boolean { return !this.fade && this.time.now >= this.me.busyUntil; }
+
+  /** Сделать чуть погодя — если место к тому времени не сменилось: запоздавшие сердечки в новом доме ни к чему. */
+  private later(ms: number, fn: () => void): void {
+    const built = this.built;
+    this.time.delayedCall(ms, () => { if (built === this.built) fn(); });
+  }
 
   /** Моё новое намерение: куда иду и что там делаю. now = false — пока ведут пальцем или клавишами: тогда не на каждый шаг, а с передышкой. */
   private tell(cell: Cell, act: Act, now = true): void {
@@ -359,57 +514,59 @@ export class HomeScene extends Phaser.Scene {
     if (this.waitKiss?.from === this.me) this.waitKiss = null;
   }
 
-  private walkTo(cell: Cell, then?: () => void, act: Act = 'stand', now = true): void {
+  private walkTo(cell: Cell, then?: () => void, now = true): void {
     this.dropKiss();
-    this.tell(cell, act, now);
-    this.fromBed(this.me, () => {
+    this.tell(cell, 'stand', now);
+    this.fromSpot(this.me, () => {
       this.me.act = 'stand';
       this.go(this.me, cell, then);
     });
   }
 
-  /** Лечь в кровать, а если уже лежу — встать. */
-  private bedToggle(): void {
-    const me = this.me, side = home.bed.from[me.who];
-    if (!this.free()) return;
+  /** Устроиться в месте «на двоих»: дойти и сесть, лечь, встать под душ. Стол с компьютером, когда сел, открывает рабочий стол (open = false — не открывать). */
+  private sit(spot: Spot, open = true): void {
+    const me = this.me;
+    if (!this.free() || me.act === spot.key) return;
     this.opts.ui.dropHint();
     this.dropKiss();
-    if (me.act === 'bed') {
-      this.tell(side, 'stand');
-      this.fromBed(me, () => {});
+    this.joined = true;
+    this.tell(spot.seats[me.who].from, spot.key);
+    this.toSpot(me, spot, () => { if (open && spot.open && !this.fade) this.opts.open(spot.open); });
+  }
+
+  /** Встать оттуда, где устроился. */
+  private stand(): void {
+    const me = this.me, spot = this.spotOf(me);
+    if (!spot || !this.free()) return;
+    this.dropKiss();
+    this.joined = false;
+    this.tell(spot.seats[me.who].from, 'stand');
+    this.fromSpot(me, () => {});
+  }
+
+  /** Кнопка «в кровать»: лечь; а если уже где-то устроился — встать. */
+  private bedToggle(): void {
+    this.opts.ui.dropHint();
+    if (this.me.act !== 'stand') this.stand();
+    else if (this.bed) this.sit(this.bed);
+  }
+
+  /** Из-под стола вылезаю сам, как только второй из-за него встал: туда пускают только к сидящему. */
+  private unneeded(time: number): void {
+    const mine = this.spotOf(this.me);
+    if (!mine?.needs || this.mate.act === mine.needs) {
+      this.leaveAt = 0;
       return;
     }
-    this.laid = true;
-    this.tell(side, 'bed');
-    this.toBed(me);
-  }
-
-  private toDesk(): void {
-    this.walkTo(home.desk.stand, () => {
-      this.me.dir = UP;
-      this.me.act = 'desk';
-      this.opts.open('desktop');
-    }, 'desk');
-  }
-
-  private toFire(): void {
-    this.walkTo(home.fire.stand, () => {
-      this.me.dir = UP;
-      this.say('happy');
-    });
-  }
-
-  private toCat(): void {
-    this.walkTo(home.cat.from, () => {
-      this.me.dir = RIGHT;
-      this.catUntil = this.time.now + 1700;
-      this.bubble(this.cat, 'heart', () => [home.cat.x, home.cat.y - 15]);
-    });
+    this.leaveAt ||= time + 600;
+    if (time < this.leaveAt || !this.free()) return;
+    this.leaveAt = 0;
+    this.stand();
   }
 
   /** Клетка сбоку от второго, откуда его удобно поцеловать: целуются, стоя рядом в одном ряду. */
   private beside(cell: Cell): Cell | null {
-    const me = this.me, from = me.act === 'bed' ? home.bed.from[me.who] : me.goal;
+    const me = this.me, from = this.spotOf(me)?.seats[me.who].from ?? me.goal;
     let best: Cell | null = null, bestLen = Infinity;
     for (const dx of [-1, 1]) {
       const spot: Cell = [cell[0] + dx, cell[1]];
@@ -423,16 +580,17 @@ export class HomeScene extends Phaser.Scene {
     return best;
   }
 
-  /** Подойти ко второму и поцеловать. Лежит — лечь рядом; подойти некуда — послать поцелуй по воздуху. */
+  /** Подойти ко второму и поцеловать. Он где-то устроился — устроиться рядом; подойти некуда — послать поцелуй по воздуху. */
   private kissMate(): void {
     const { me, mate } = this;
     if (!this.free()) return;
     this.opts.ui.dropHint();
-    if (mate.act === 'bed') {
-      if (me.act === 'bed') {
+    const his = this.spotOf(mate);
+    if (his) {
+      if (this.together) {
         this.cuddleKiss();
         this.tellKiss();
-      } else this.bedToggle();
+      } else if (!his.needs) this.sit(his, false);   // пришёл обниматься, а не работать: компьютер поверх нас не открываем
       return;
     }
     if (!this.mateOnline) {   // без хозяина человечек останавливается и ждёт, пока к нему подойдут
@@ -442,8 +600,9 @@ export class HomeScene extends Phaser.Scene {
     const spot = this.beside(mate.goal);
     if (spot) this.walkTo(spot, () => { this.waitKiss = { from: me, until: this.time.now + 3000 }; });
     else {   // подойти некуда — встаю, где был, и шлю поцелуй по воздуху
-      if (me.act === 'bed') this.tell(home.bed.from[me.who], 'stand');
-      this.fromBed(me, () => { this.waitKiss = { from: me, until: 0 }; });
+      const mine = this.spotOf(me);
+      if (mine) this.tell(mine.seats[me.who].from, 'stand');
+      this.fromSpot(me, () => { this.waitKiss = { from: me, until: 0 }; });
     }
   }
 
@@ -452,18 +611,36 @@ export class HomeScene extends Phaser.Scene {
     else this.opts.link.kissAway();
   }
 
+  /** Спит ли человечек: лежит с закрытыми глазами. */
+  private asleep(actor: Actor): boolean {
+    const kind = this.spotOf(actor)?.kind;
+    return (kind === 'lie' || kind === 'couch') && actor.eyes;
+  }
+
   /** Моё облачко над головой; его видит и второй. */
   private say(name: string): void {
+    if (this.fade) return;
     this.opts.ui.dropHint();
     this.bubble(this.me, name);
     if (this.mateOnline) this.opts.link.say('emote', name);
-    else if (!(this.mate.act === 'bed' && this.mate.eyes)) {   // без хозяина человечек отвечает сам — если не спит
+    else if (!this.asleep(this.mate) || this.together) {   // без хозяина человечек отвечает сам — если не спит
       const answer = name === 'ask' ? 'dots' : name === 'zzz' ? 'zzz' : 'heart';
-      this.time.delayedCall(750, () => this.bubble(this.mate, answer));
+      this.later(750, () => this.bubble(this.mate, answer));
     }
   }
 
   // ---------- второй человечек ----------
+
+  private restNpc(): void {
+    Object.assign(this.npc, { next: this.time.now + 2600, hold: 0, sitAt: 0, upAt: 0, to: '', own: '', ownUntil: 0 });
+  }
+
+  /** Хозяина нет: человечек либо спит, либо чем-то занят в доме — но не стоит столбом там, где его оставили. */
+  private alone(): void {
+    const [x, y] = Phaser.Utils.Array.GetRandom(this.place.d.wander);
+    this.settle(this.mate, { x, y, act: (this.mateSleepy() && this.bed?.key) || 'stand' });
+    this.restNpc();
+  }
 
   private presence(online: boolean): void {
     const first = !this.mateKnown, name = session.names[session.other];
@@ -479,17 +656,16 @@ export class HomeScene extends Phaser.Scene {
       if (pose) this.perform(this.mate, pose);
       return;
     }
-    if (first) {
-      // его нет: человечек либо спит, либо чем-то занят в доме — но не стоит столбом там, где его оставили
-      const [x, y] = Phaser.Utils.Array.GetRandom(home.wander);
-      this.settle(this.mate, { x, y, act: this.mateSleepy() ? 'bed' : 'stand' });
-    } else this.opts.ui.toast(t('homeGone', { name }));
-    this.npc.next = this.time.now + 2600;
-    this.npc.hold = this.npc.bedAt = this.npc.upAt = 0;
+    if (first) this.alone();
+    else {
+      this.opts.ui.toast(t('homeGone', { name }));
+      this.restNpc();
+    }
   }
 
   private follow(pose: Pose, first: boolean): void {
-    if (!this.mateOnline) return;   // его нет в сети: записано лишь то, где он был когда-то
+    // его нет в сети — записано лишь то, где он был когда-то; а пока темнеет занавес переезда, это ещё не про то место, что на экране
+    if (!this.mateOnline || this.fade?.out) return;
     if (first) this.settle(this.mate, pose);
     else this.perform(this.mate, pose);
   }
@@ -501,10 +677,12 @@ export class HomeScene extends Phaser.Scene {
 
   private kissed(count: number): void {
     this.opts.ui.toast(t('homeKissed', { name: session.names[session.other], n: Math.min(count, 999) }));
-    this.time.delayedCall(700, () => this.hearts(this.me.x, this.me.y - 16, Math.min(count + 2, 7)));
+    this.later(700, () => this.hearts(this.me.x, this.me.y - 16, Math.min(count + 2, 7)));
   }
 
-  private mateSleepy(): boolean { return this.mateNight || this.opts.link.matePose?.act === 'bed'; }
+  private mateSleepy(): boolean {
+    return this.mateNight || this.place.spot(this.opts.link.matePose?.act ?? '')?.kind === 'lie';
+  }
 
   private refreshClock(time: number): void {
     if (time < this.clockAt) return;
@@ -516,34 +694,55 @@ export class HomeScene extends Phaser.Scene {
     this.opts.ui.setPresence(t(key, { name: session.names[session.other], time: clock.text }), state);
   }
 
-  /** Жизнь человечка без хозяина: спит, если у хозяина ночь; ложится рядом, если лёг я; иначе бродит по дому. */
+  /** Жизнь человечка без хозяина: ночью у хозяина — спит; я где-то устроился — приходит ко мне; иначе бродит и иногда находит себе дело сам. */
   private life(time: number): void {
     const { me, mate, npc } = this;
     if (time < mate.busyUntil || time < npc.hold) return;
-    if (this.mateSleepy() || me.act === 'bed') {
-      npc.upAt = 0;
-      if (mate.act === 'bed' || mate.moving) return;
-      npc.bedAt ||= time + (this.mateSleepy() ? 0 : Phaser.Math.Between(900, 2200));
-      if (time >= npc.bedAt) this.toBed(mate);
+    const mine = this.spotOf(me), his = this.spotOf(mate), sleepy = this.mateSleepy();
+    if (mine?.needs || this.place.spot(this.intent.act)?.needs) return;   // я у него под столом или уже иду туда: пусть сидит, где сидел
+    const want = sleepy ? this.bed : mine ?? (time < npc.ownUntil ? this.place.spot(npc.own) : undefined);
+    if (mate.moving && npc.to && npc.to !== want?.key) {   // шёл устраиваться, а уже незачем: я встал или пересел
+      mate.halt();
+      npc.to = '';
       return;
     }
-    npc.bedAt = 0;
-    if (mate.act === 'bed') {   // я встал — и он, чуть погодя
+    if (want) {
+      npc.upAt = 0;
+      if (his === want || mate.moving) return;
+      npc.sitAt ||= time + (sleepy ? 0 : Phaser.Math.Between(900, 2200));
+      if (time >= npc.sitAt) {
+        npc.sitAt = 0;
+        npc.to = want.key;
+        this.toSpot(mate, want);
+      }
+      return;
+    }
+    npc.to = '';
+    npc.sitAt = 0;
+    npc.own = '';
+    if (his) {   // я встал (или дело надоело) — и он встаёт, чуть погодя
       npc.upAt ||= time + Phaser.Math.Between(900, 2000);
       if (time >= npc.upAt) {
         npc.upAt = 0;
         npc.next = time + 900;
-        this.fromBed(mate, () => {});
+        this.fromSpot(mate, () => {});
       }
       return;
     }
     if (mate.moving || time < npc.next) return;
-    const spot = Phaser.Utils.Array.GetRandom(home.wander);
-    this.go(mate, spot, () => {
+    npc.next = time + Phaser.Math.Between(5000, 12_000);
+    // иногда — своё дело: посидеть у огня, за столом, полежать на диване. Туда, где нужен второй (обняться, под стол), сам не идёт
+    const own = this.place.d.spots.filter(s => !s.needs && (s.kind === 'sit' || s.kind === 'work' || s.kind === 'couch'));
+    if (own.length && Math.random() < 0.3) {
+      npc.own = Phaser.Utils.Array.GetRandom(own).key;
+      npc.ownUntil = time + Phaser.Math.Between(14_000, 26_000);
+      return;
+    }
+    const cell = Phaser.Utils.Array.GetRandom(this.place.d.wander);
+    this.go(mate, cell, () => {
       mate.dir = towards(me.x - mate.x, me.y - mate.y);
       if (Math.random() < 0.3) this.bubble(mate, Phaser.Utils.Array.GetRandom(['happy', 'star', 'heart', 'dots']));
     });
-    npc.next = time + Phaser.Math.Between(5000, 12_000);
   }
 
   // ---------- поцелуи и объятия ----------
@@ -553,12 +752,12 @@ export class HomeScene extends Phaser.Scene {
     if (!wait || wait.from.moving || time < wait.from.busyUntil) return;
     const from = wait.from, to = from === this.me ? this.mate : this.me;
     if (time < to.busyUntil) return;   // второй как раз забирается в кровать (или ещё целуется): пусть закончит, иначе прыжок оборвётся на полпути
-    const standing = from.act !== 'bed' && to.act !== 'bed';
-    const close = standing && !to.moving && Math.abs(from.y - to.y) < 4 && Math.abs(Math.abs(from.x - to.x) - T) < 5;
+    const standing = from.act === 'stand' && to.act === 'stand';
+    const close = standing && !to.moving && Math.abs(from.y - to.y) < 4 && Math.abs(Math.abs(from.x - to.x) - this.place.T) < 5;
     if (!close && standing && to.moving && time < wait.until) return;   // второй ещё идёт — подождём его
     this.waitKiss = null;
     if (close) this.kiss(from, to);
-    else if (from.act === 'bed' && to.act === 'bed') this.cuddleKiss();
+    else if (this.together) this.cuddleKiss();
     else this.blowKiss(from, to);
     if (from === this.me) this.tellKiss();
   }
@@ -582,51 +781,137 @@ export class HomeScene extends Phaser.Scene {
       if (!this.opts.calm) this.tweens.add({ targets: actor, lift: 2, duration: 110, yoyo: true, repeat: 1, delay: 1180 });
     }
     const x = (left.x + right.x) / 2, y = left.y - 17;
-    this.time.delayedCall(230, () => {
+    this.later(230, () => {
       this.heart(x, y);
       this.heart(x - 5, y + 3, true, 200);
       this.heart(x + 5, y + 2, true, 360);
     });
     if (!this.mateOnline) {
       this.npc.hold = now + 2600;
-      this.time.delayedCall(1750, () => this.bubble(this.mate, 'heart'));
+      this.later(1750, () => this.bubble(this.mate, 'heart'));
     }
   }
 
   /** Поцелуй по воздуху: сердечко летит от одного к другому. */
   private blowKiss(from: Actor, to: Actor): void {
-    const dx = to.x - from.x, dy = to.y - from.y, ms = Phaser.Math.Clamp(Math.hypot(dx, dy) * 9, 450, 1500);
+    const [fx, fy] = this.head(from), [tx, ty] = this.head(to);
+    const ms = Phaser.Math.Clamp(Math.hypot(tx - fx, ty - fy) * 9, 450, 1500);
     from.stop();
     from.busyUntil = this.time.now + 600;
     from.eyes = true;
-    if (from.act !== 'bed') from.dir = towards(dx, dy);
-    this.time.delayedCall(600, () => { from.eyes = from.act === 'bed' && from.eyes; });
-    const img = this.add.image(from.x, from.y - 12, 'home-bits', 'love').setDepth(FX);
+    if (from.act === 'stand') from.dir = towards(tx - fx, ty - fy);
+    this.later(600, () => { if (from.act === 'stand') from.eyes = false; });   // тому, кто лежит, глаза выставит его поза
+    const img = this.add.image(fx, fy + 4, 'home-bits', 'love').setDepth(FX);
     this.tweens.add({
-      targets: img, x: to.x, y: to.y - 12, duration: ms, ease: 'Sine.easeInOut',
+      targets: img, x: tx, y: ty + 4, duration: ms, ease: 'Sine.easeInOut',
       onComplete: () => {
         img.destroy();
-        this.hearts(to.x, to.y - 16, 3);
+        this.hearts(tx, ty, 3);
         this.bubble(to, 'heart');
       },
     });
   }
 
-  /** Поцелуй в кровати: они и так нос к носу — просто сердечки. */
+  /** Поцелуй, когда уже устроились вдвоём: они и так нос к носу — просто сердечки. */
   private cuddleKiss(): void {
-    const [x, y, w] = home.bed.rect;
-    this.hearts(x + w / 2, y + 8, 5);
+    this.hearts(...this.between(), 5);
   }
 
-  /** В кровати: один — лежит лицом к нам и засыпает; вдвоём — поворачиваются друг к другу и сдвигаются. */
-  private tuck(actor: Actor, time: number, delta: number): void {
-    if (actor.act !== 'bed' || time < actor.busyUntil) return;
-    const [sx, sy] = home.bed.slots[actor.who], toMate = actor.who === 'b' ? 1 : -1;
-    actor.x += (sx + (this.together ? toMate * 3 : 0) - actor.x) * Math.min(1, delta / 90);
-    actor.y = sy;
-    actor.dir = this.together ? (toMate > 0 ? RIGHT : LEFT) : DOWN;
-    actor.eyes = this.together || time - actor.bedAt > 5000;
-    if (!actor.eyes || this.together) {
+  /** Где у человечка голова: над ней облачка, от неё сердечки. Лежит на боку — голова сбоку. */
+  private head(a: Actor): [number, number] {
+    return a.turn ? [a.x + Math.sign(a.turn) * 11, a.y - 8] : [a.x, a.y - 16 + a.sink - a.lift];
+  }
+
+  /** Откуда летят сердечки, когда мы вдвоём: между головами; а если один под столом — от того, кто за столом сидит. */
+  private between(): [number, number] {
+    const { me, mate } = this, spot = this.place.spot(this.bond);
+    if (spot?.needs) {
+      const [x, y] = this.head(me.act === spot.key ? mate : me);
+      return [x, y - 2];
+    }
+    const [ax, ay] = this.head(me), [bx, by] = this.head(mate);
+    return [(ax + bx) / 2, Math.min(ay, by) + 1];
+  }
+
+  /** Устроились ли вдвоём — и где. Под столом тоже вдвоём: с тем, кто за этим столом сидит. */
+  private bondNow(): string {
+    const { me, mate } = this;
+    if (me.act === 'stand' || mate.act === 'stand') return '';
+    if (me.act === mate.act) return me.act;
+    if (this.place.spot(me.act)?.needs === mate.act) return me.act;
+    if (this.place.spot(mate.act)?.needs === me.act) return mate.act;
+    return '';
+  }
+
+  private cuddle(time: number): void {
+    const bond = this.bondNow();
+    if (bond !== this.bond) {
+      this.bond = bond;
+      this.together = bond !== '';
+      if (!bond) return;
+      for (const bubble of this.bubbles.values()) if (bubble.name === 'zzz') bubble.until = 0;   // проснулся: рядом устроился второй
+      this.hearts(...this.between(), 4);
+      this.nextHeart = time + 2600;
+      // обнял того, кого нет дома, — он узнает об этом, когда зайдёт. Но только если я устроился сам: открыть дом, где мы и так лежим, — не объятие
+      const mine = this.joined;
+      this.joined = false;
+      if (mine && !this.mateOnline) this.opts.link.kissAway();
+    } else if (bond && time > this.nextHeart) {
+      const [x, y] = this.between(), under = !!this.place.spot(bond)?.needs;
+      this.heart(x + Phaser.Math.Between(-4, 4), y, true);
+      this.nextHeart = time + (under ? Phaser.Math.Between(650, 1200) : Phaser.Math.Between(2200, 3800));
+    }
+  }
+
+  /** Как человечек держится на своём месте: куда смотрит, закрыты ли глаза, насколько придвинулся ко второму. */
+  private posture(actor: Actor, time: number, delta: number): void {
+    const spot = this.spotOf(actor);
+    if (!spot || time < actor.busyUntil) return;
+    const other = actor === this.me ? this.mate : this.me, seat = spot.seats[actor.who];
+    const pair = this.together && other.act === actor.act;   // вдвоём в одном и том же месте
+    const toMate = Math.sign(spot.seats[other.who].x - seat.x) || (actor.who === 'b' ? 1 : -1);
+    const facing = toMate > 0 ? RIGHT : LEFT, calm = this.opts.calm;
+    let nudge = 0, dir = seat.dir, eyes = false, nap = false, lift = 0;
+    switch (spot.kind) {
+      case 'lie':     // под одеялом: один — лицом к нам и засыпает; вдвоём — нос к носу
+        nudge = 3;
+        if (pair) dir = facing;
+        nap = !pair && time - actor.since > NAP_MS;
+        eyes = pair || nap;
+        break;
+      case 'couch':   // на диване: один смотрит телевизор и задрёмывает; вдвоём — она на нём, глаза закрыты
+        nap = !pair && time - actor.since > NAP_MS * 3;
+        eyes = pair || nap;
+        break;
+      case 'sit':
+        nudge = spot.snug ? 3 : 1;
+        eyes = pair && !!spot.snug;
+        break;
+      case 'work':    // печатает: голова чуть кивает; а если второй выглядывает из-под стола — уже не до работы
+        nudge = 1;
+        eyes = this.together && this.place.spot(other.act)?.needs === actor.act;
+        if (!calm && !eyes && Math.floor(time / 240 + (actor.who === 'b' ? 2 : 0)) % 5 === 0) lift = 1;
+        break;
+      case 'wash':
+        nudge = 2;
+        eyes = true;
+        break;
+      case 'hug':
+        nudge = 3;
+        if (pair) dir = facing;
+        eyes = pair;
+        break;
+      case 'peek':
+        break;
+    }
+    const k = Math.min(1, delta / 90), turn = seat.turn ?? 0;
+    actor.x += (seat.x + (pair ? toMate * nudge : 0) - actor.x) * k;
+    actor.y = seat.y;
+    actor.turn = Math.abs(turn - actor.turn) < 2 ? turn : actor.turn + (turn - actor.turn) * k;
+    actor.dir = dir;
+    actor.eyes = eyes;
+    actor.lift = lift;
+    if (!nap) {
       this.zzzAt.delete(actor);
       return;
     }
@@ -635,23 +920,41 @@ export class HomeScene extends Phaser.Scene {
     this.zzzAt.set(actor, time >= due ? time + Phaser.Math.Between(6000, 9500) : due);
   }
 
-  private cuddle(time: number): void {
-    const together = this.me.act === 'bed' && this.mate.act === 'bed';
-    const [x, y, w] = home.bed.rect;
-    if (together !== this.together) {
-      this.together = together;
-      if (!together) return;
-      for (const bubble of this.bubbles.values()) if (bubble.name === 'zzz') bubble.until = 0;   // проснулся: рядом лёг второй
-      this.hearts(x + w / 2, y + 8, 4);
-      this.nextHeart = time + 2600;
-      // обнял того, кого нет дома, — он узнает об этом, когда зайдёт. Но только если я лёг сам: открыть квартиру, где мы и так лежим, — не объятие
-      const mine = this.laid;
-      this.laid = false;
-      if (mine && !this.mateOnline) this.opts.link.kissAway();
-    } else if (together && time > this.nextHeart) {
-      this.heart(x + w / 2 + Phaser.Math.Between(-4, 4), y + 8, true);
-      this.nextHeart = time + Phaser.Math.Between(2200, 3800);
+  // ---------- кот ----------
+
+  private catHit(x: number, y: number, slack = 0): boolean {
+    return !!this.cat && inRect([this.catPos.x - 9, this.catPos.y - 15, 18, 16], x, y, slack);
+  }
+
+  /** Нажал на кота: сажусь у огня — и он придёт на колени. Уже сижу — глажу. */
+  private toCat(): void {
+    const info = this.place.d.cat, lap = info && this.place.spot(info.lap.spot);
+    if (!lap) return;
+    if (this.me.act !== lap.key) return this.sit(lap);
+    this.catUntil = this.time.now + 1700;
+    this.bubble(this.cat!, 'heart', () => [this.catPos.x, this.catPos.y - 15]);
+  }
+
+  /** Кот сидит у огня, пока там никого; сел кто-то из нас — идёт к нему на колени, сели оба — устраивается между. */
+  private catLife(time: number, delta: number, snap: (v: number) => number): void {
+    const cat = this.cat, info = this.place.d.cat, pos = this.catPos;
+    if (!cat || !info) return;
+    const laps = [this.me, this.mate].filter(a => a.act === info.lap.spot);
+    const tx = laps.length ? laps.reduce((sum, a) => sum + a.x, 0) / laps.length : info.x;
+    const ty = laps.length ? Math.max(...laps.map(a => a.y)) + info.lap.dy : info.y;
+    const dx = tx - pos.x, dy = ty - pos.y, dist = Math.hypot(dx, dy), step = CAT_SPEED * delta / 1000;
+    const walking = dist > 1.5;
+    if (dist <= step) [pos.x, pos.y] = [tx, ty];
+    else {
+      pos.x += dx / dist * step;
+      pos.y += dy / dist * step;
     }
+    if (!walking && this.catInLap !== laps.length > 0) {   // дошёл до колен — мурчит
+      this.catInLap = laps.length > 0;
+      if (this.catInLap) this.bubble(cat, 'heart', () => [pos.x, pos.y - 15]);
+    }
+    const up = walking ? Math.floor(time / 150) % 2 === 0 : time < this.catUntil || Math.floor(time / 420) % 13 === 0;
+    cat.setFrame(up ? 'cat-up' : 'cat-sit').setPosition(snap(pos.x), snap(pos.y)).setDepth(pos.y).setTint(this.place.lightAt(pos.x, pos.y - 6));
   }
 
   // ---------- сердечки и облачка ----------
@@ -670,13 +973,28 @@ export class HomeScene extends Phaser.Scene {
   /** Облачко с картинкой над головой (или над котом): держится пару секунд и идёт вместе с тем, над кем висит. */
   private bubble(target: object, name: string, at?: () => [number, number]): void {
     this.bubbles.get(target)?.img.destroy();
-    const where = at ?? ((): [number, number] => { const a = target as Actor; return [a.x, a.y - 17 - a.lift]; });
+    const where = at ?? ((): [number, number] => { const [x, y] = this.head(target as Actor); return [x, y - 1]; });
     const img = this.add.image(...where(), 'home-bits', name).setOrigin(0.5, 1).setDepth(FX + 1).setScale(0.3);
     this.tweens.add({ targets: img, scale: 1, duration: 180, ease: 'Back.easeOut' });
     this.bubbles.set(target, { img, name, until: this.time.now + 1900, at: where });
   }
 
+  /** Маленькое сердечко там, куда сейчас можно забраться только потому, что второй занят: под его столом. Просто чтобы было видно — сюда можно. */
+  private hint(time: number): void {
+    const { me, mate } = this;
+    const spot = this.fade ? undefined : this.place.d.spots.find(s => s.needs && s.needs === mate.act && s.key !== me.act);
+    this.lure.setVisible(!!spot);
+    if (!spot) return;
+    const seat = spot.seats[me.who], wave = Math.sin(time / 260);
+    this.lure.setPosition(seat.x, seat.y - 5 + (this.opts.calm ? 0 : Math.round(wave * 1.5))).setAlpha(0.72 + wave * 0.22);
+  }
+
   // ---------- палец, мышь, клавиши ----------
+
+  /** Место «на двоих» под пальцем. Туда, куда пускают только к занятому второму (под его стол), — лишь пока он там сидит. */
+  private spotAt(x: number, y: number): Spot | undefined {
+    return this.place.d.spots.find(s => inRect(s.zone?.[this.me.who] ?? s.rect, x, y) && (!s.needs || s.needs === this.mate.act));
+  }
 
   private down(p: Phaser.Input.Pointer): void {
     if (this.finger || (!p.wasTouch && p.button !== 0)) return;
@@ -691,8 +1009,7 @@ export class HomeScene extends Phaser.Scene {
       finger.y = p.y;
     } else if (!p.wasTouch) {   // мышь без нажатия: показываем, на что можно нажать
       const w = this.toWorld(p.x, p.y);
-      const live = this.mate.hit(w.x, w.y, 2) || this.me.hit(w.x, w.y, 0) || inRect(CAT, w.x, w.y) || inRect(home.bed.rect, w.x, w.y)
-        || inRect(home.desk.rect, w.x, w.y) || inRect(home.fire.rect, w.x, w.y);
+      const live = this.mate.hit(w.x, w.y, 2) || this.me.hit(w.x, w.y, 0) || this.catHit(w.x, w.y) || !!this.spotAt(w.x, w.y);
       this.game.canvas.style.cursor = live ? 'pointer' : 'default';
     }
   }
@@ -701,11 +1018,13 @@ export class HomeScene extends Phaser.Scene {
     const finger = this.finger;
     if (!finger || finger.id !== p.id) return;
     this.finger = null;
-    // короткое касание — это нажатие, даже если телефон тормозил и между «прижал» и «отпустил» прошёл долгий кадр
-    const quick = performance.now() - finger.at < HOLD_MS && finger.moved <= TAP_MOVE / this.scale.zoom;
+    // короткое касание — это нажатие, даже если телефон тормозил и человечек уже успел шагнуть за пальцем.
+    // Длину касания берём по часам самих касаний: до «отпустил» очередь могла дойти на несколько долгих кадров позже, чем палец убрали
+    const held = p.upTime > p.downTime ? p.upTime - p.downTime : performance.now() - finger.at;
+    const quick = held < HOLD_MS && finger.moved <= TAP_MOVE / this.scale.zoom;
     // а касание, которое телефон забрал себе (шторка, жест «назад»), — не нажатие вовсе
     if (!p.wasCanceled && (quick || !finger.steer)) this.tap(this.toWorld(p.x, p.y));
-    else this.tell(this.intent.cell, this.intent.act);   // довёл пальцем: теперь второй узнаёт, где я остановился
+    else if (!this.fade) this.tell(this.intent.cell, this.intent.act);   // довёл пальцем: теперь второй узнаёт, где я остановился
   }
 
   /** Пока палец прижат, человечек идёт за ним. */
@@ -719,9 +1038,9 @@ export class HomeScene extends Phaser.Scene {
     if (!finger.steer || time - finger.last < STEER_MS || !this.free()) return;
     finger.last = time;
     const w = this.toWorld(finger.x, finger.y);
-    const cell = nearestFree(this.grid, ...inCells(w.x, w.y), this.reach, 2.5);
-    if (!cell || (this.me.act !== 'bed' && same(cell, this.intent.cell))) return;
-    this.walkTo(cell, undefined, 'stand', false);
+    const cell = nearestFree(this.grid, ...this.place.inCells(w.x, w.y), this.reach, 2.5);
+    if (!cell || (this.me.act === 'stand' && same(cell, this.intent.cell))) return;
+    this.walkTo(cell, undefined, false);
   }
 
   private tap(w: { x: number; y: number }): void {
@@ -730,17 +1049,17 @@ export class HomeScene extends Phaser.Scene {
     if (!this.free()) return;
     if (mate.hit(w.x, w.y, 4) && !me.hit(w.x, w.y, -3)) return this.kissMate();
     if (me.hit(w.x, w.y, 1)) return this.say('heart');
-    if (inRect(CAT, w.x, w.y, 2)) return this.toCat();
-    if (inRect(home.bed.rect, w.x, w.y)) {
-      if (me.act !== 'bed') this.bedToggle();
+    if (this.catHit(w.x, w.y, 2)) return this.toCat();
+    const spot = this.spotAt(w.x, w.y);
+    if (spot) {
+      if (me.act !== spot.key) this.sit(spot);
+      else if (spot.open) this.opts.open(spot.open);   // уже сижу за компьютером — открываю его снова
       return;
     }
-    if (inRect(home.desk.rect, w.x, w.y)) return this.toDesk();
-    if (inRect(home.fire.rect, w.x, w.y)) return this.toFire();
-    const cell = nearestFree(this.grid, ...inCells(w.x, w.y), this.reach, 3);
+    const cell = nearestFree(this.grid, ...this.place.inCells(w.x, w.y), this.reach, 3);
     if (!cell) return;
     this.walkTo(cell);
-    const [x, y] = feet(cell);
+    const [x, y] = this.place.feet(cell);
     this.tweens.killTweensOf(this.marker);
     this.marker.setPosition(x, y - 2).setAlpha(0.9).setScale(1);
     this.tweens.add({ targets: this.marker, alpha: 0, scale: 1.5, duration: 620, ease: 'Sine.easeOut' });
@@ -767,7 +1086,7 @@ export class HomeScene extends Phaser.Scene {
     const { keys, me, grid } = this;
     const dx = (keys.has('r') ? 1 : 0) - (keys.has('l') ? 1 : 0), dy = (keys.has('d') ? 1 : 0) - (keys.has('u') ? 1 : 0);
     if ((!dx && !dy) || !this.free()) return;
-    if (me.act === 'bed') return this.bedToggle();
+    if (me.act !== 'stand') return this.stand();   // сидел или лежал — сначала встаю
     if (me.moving) {   // шёл куда-то по нажатию — теперь слушается клавиш: дойдёт до ближайшей клетки и повернёт
       me.halt();
       // шёл лечь или сесть за компьютер — уже не дойду: второй должен знать, что я просто стою
@@ -779,7 +1098,6 @@ export class HomeScene extends Phaser.Scene {
       (sx || sy) && isFree(grid, cx + sx, cy + sy) && (!sx || !sy || (isFree(grid, cx + sx, cy) && isFree(grid, cx, cy + sy))) ? [cx + sx, cy + sy] : null;
     const next = step(dx, dy) ?? step(dx, 0) ?? step(0, dy);
     this.dropKiss();
-    me.act = 'stand';
     if (next) me.walk([next]);
     else me.dir = towards(dx, dy);
     this.tell(next ?? me.cell, 'stand', false);
@@ -790,18 +1108,21 @@ export class HomeScene extends Phaser.Scene {
   update(time: number): void {
     // сколько прошло на самом деле: «сглаженное» время Phaser в окне без фокуса и первые секунды после возврата идёт медленнее настоящего,
     // и на телефоне, который рисует 30 кадров, человечки шли бы вдвое медленнее, чем у второго
-    const delta = Math.min(this.game.loop.rawDelta, 100), { me, mate } = this;
+    const delta = Math.min(this.game.loop.rawDelta, 100);
+    this.fading(delta);   // здесь место может смениться — человечки после этого уже новые
+    const { me, mate } = this;
     this.refreshClock(time);
     this.drive();
     this.steer(time);
-    if (this.mateKnown && !this.mateOnline) this.life(time);   // пока база не ответила, о втором ничего не известно — его человечек просто ждёт
+    if (this.mateKnown && !this.mateOnline && !this.fade) this.life(time);   // пока база не ответила, о втором ничего не известно — его человечек просто ждёт
     me.update(delta);
     mate.update(delta);
     this.tryKiss(time);
     this.cuddle(time);
-    this.tuck(me, time, delta);
-    this.tuck(mate, time, delta);
-    if (this.reportDue && time >= this.reportAt) this.tell(this.intent.cell, this.intent.act);
+    this.posture(me, time, delta);
+    this.posture(mate, time, delta);
+    this.unneeded(time);
+    if (this.reportDue && !this.fade && time >= this.reportAt) this.tell(this.intent.cell, this.intent.act);
 
     this.aim(delta);
     const z = this.zoom, snap = (v: number): number => Math.round(v * z) / z;
@@ -814,18 +1135,23 @@ export class HomeScene extends Phaser.Scene {
       bubble.img.destroy();
       this.bubbles.delete(target);
     }
-    this.cat.setFrame(time < this.catUntil || Math.floor(time / 420) % 13 === 0 ? 'cat-up' : 'cat-sit');
-    if (!this.opts.calm) this.fire.setFrame('fire-' + (Math.floor(time / 170) % 2));
+    this.catLife(time, delta, snap);
+    for (const m of this.movers) {   // вода в душе и подобное — только пока кто-то этим занят
+      const on = !m.when || me.act === m.when || mate.act === m.when;
+      m.img.setVisible(on);
+      if (on && !this.opts.calm) m.img.setFrame(m.key + '-' + (Math.floor(time / m.ms) % m.count));
+    }
     for (const g of this.glows) {
       if (!g.flicker) continue;
       const wave = Math.sin(time / 97 + g.seed) * 0.5 + Math.sin(time / 41 + g.seed * 2.3) * 0.3 + Math.sin(time / 233 + g.seed) * 0.2;
       g.img.setAlpha(g.base * (1 + g.flicker * wave));
     }
-    this.opts.ui.setInBed(me.act === 'bed');
+    this.hint(time);
+    this.opts.ui.setSeated(me.act !== 'stand');
     this.pointMate();
   }
 
-  /** Второй человечек за краем экрана (на телефоне видна не вся квартира) — у этого края показывается его лицо. */
+  /** Второй человечек за краем экрана (на телефоне видно не всё место) — у этого края показывается его лицо. */
   private pointMate(): void {
     const cam = this.cameras.main, k = this.scale.zoom, z = this.zoom;
     const w = cam.width * k, h = cam.height * k;
