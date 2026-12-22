@@ -3,8 +3,8 @@ import type { FirebaseOptions } from 'firebase/app';
 
 export const names = { a: 'Kyrylo', b: 'Liu Wanqing' } as const;
 
-/** Часы на рабочем столе компьютера: у каждого своё время. Пояс — имя из базы IANA; поменяйте, если кто-то переехал. */
-export const clocks = [{ who: 'a', zone: 'Europe/Kiev' }, { who: 'b', zone: 'Asia/Shanghai' }] as const;
+/** Часы у каждого свои: на рабочем столе, в доме, в расписании. Пояс — имя из базы IANA; поменяйте, если кто-то переехал. */
+export const clocks = [{ who: 'a', zone: 'Europe/Lisbon' }, { who: 'b', zone: 'Asia/Shanghai' }] as const;
 
 export const firebaseConfig: (FirebaseOptions & { databaseURL: string }) | null = {
   apiKey: 'AIzaSyASqKgbdcWE_159A8DBKm0O17AWnWk8O8I',

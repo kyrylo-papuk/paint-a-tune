@@ -4,7 +4,7 @@ import { addText } from '@/core/i18n';
 addText({
   zh: {
     brand: '小小紫禁城', roomTitle: '我们的小屋',
-    appNotes: '便签墙', appTier: '兴趣榜', appPaint: '画旋律', appHalves: '拼一张合照', appFlowers: '给我的小老鼠', appLetter: '给小老鼠的信', appPhotos: '我们的照片',
+    appNotes: '便签墙', appTier: '兴趣榜', appPaint: '画旋律', appHalves: '拼一张合照', appFlowers: '给我的小老鼠', appLetter: '给小老鼠的信', appPhotos: '我们的照片', appPlans: '今天的安排',
     whoAmI: '你是谁？', whoHint: '选一次就好，这台设备会记住。',
     synced: '☁ 已同步', local: '💾 只存在这台设备',
     gateTitle: '请输入密码', gateHint: '这是一个私密的小屋，只有知道密码的人才能进来。',
@@ -16,7 +16,7 @@ addText({
   },
   en: {
     brand: 'Our Little Palace', roomTitle: 'Our little room',
-    appNotes: 'Notes', appTier: 'Tier list', appPaint: 'Paint a tune', appHalves: 'Two halves', appFlowers: 'For my little mouse', appLetter: 'A letter for my mouse', appPhotos: 'Our photos',
+    appNotes: 'Notes', appTier: 'Tier list', appPaint: 'Paint a tune', appHalves: 'Two halves', appFlowers: 'For my little mouse', appLetter: 'A letter for my mouse', appPhotos: 'Our photos', appPlans: 'Today’s plans',
     whoAmI: 'Who are you?', whoHint: 'Pick once, this device will remember.',
     synced: '☁ Synced', local: '💾 This device only',
     gateTitle: 'Enter the password', gateHint: 'This is a private little room. Only people with the password can come in.',

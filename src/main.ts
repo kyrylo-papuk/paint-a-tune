@@ -12,14 +12,15 @@ import { askPassword, askWho } from './ui/modals';
 import { openApp } from './ui/window';
 
 /** Открыть то, на что нажали в комнате или что указано в адресе: компьютер, приложение на нём, вещь со стены, наши фото или квартиру. */
-function open(what: string): void {
-  if (store.locked) return;   // пока не введён пароль, в комнате ничего не открывается
+function open(target: string): void {
+  if (store.locked) return;
+  const [what, arg] = target.split(':');   // «plans:b» — приложение и уточнение для него   // пока не введён пароль, в комнате ничего не открывается
   if (what === 'home') return void game.then(room => room.enterHome());
   if (what === 'desktop') return openDesktop();
   if (what === 'photos') return openPhotoManager();
   if (!isAppId(what)) return;
   if (APPS[what].place === 'desktop') openDesktop();
-  void openApp(what);
+  void openApp(what, arg);
 }
 
 const start = takeStartHash();

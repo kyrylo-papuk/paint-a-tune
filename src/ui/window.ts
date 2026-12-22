@@ -3,7 +3,7 @@ import { APPS, type AppId } from '@/apps/registry';
 import { t } from '@/core/i18n';
 import { openLayer } from './layers';
 
-export async function openApp(id: AppId): Promise<void> {
+export async function openApp(id: AppId, arg?: string): Promise<void> {
   const def = APPS[id], title = t(def.title);
   let cleanup: (() => void) | void;
   const layer = openLayer(`app-layer frame-${def.frame}`, { hash: id, label: title, onClose: () => cleanup?.() });
@@ -23,7 +23,7 @@ export async function openApp(id: AppId): Promise<void> {
     const root = document.createElement('div');
     root.className = `app-root app-${id}`;
     body.replaceChildren(root);
-    cleanup = app.mount(root);
+    cleanup = app.mount(root, arg);
   } catch (err) {
     console.error(err);
     if (!layer.closed) layer.el.querySelector('.win-note')!.textContent = t('loadFailed');

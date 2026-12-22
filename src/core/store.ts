@@ -21,7 +21,7 @@ interface Backend {
 
 const SPACE_KEY = 'courtyard-key', LOCAL_KEY = 'courtyard-data', BLOB_KEY = 'courtyard-blob-', LIVE_KEY = 'courtyard-live-';
 /** Ветки раздела, которые держим синхронными. Тяжёлые картинки (blobs) сюда не входят: они читаются по одной, когда нужны. */
-const BRANCHES = ['notes', 'seeded', 'tiers', 'tunes', 'letters', 'halves', 'photos'] as const;
+const BRANCHES = ['notes', 'seeded', 'tiers', 'tunes', 'letters', 'halves', 'photos', 'plans'] as const;
 /** Живые ветки: меняются много раз в минуту (кто где ходит по квартире). За ними следят через watch, а не on — остальным частям сайта они не мешают. */
 const LIVE = ['home'];
 

@@ -56,6 +56,7 @@ export async function createHome(game: Phaser.Game, host: HTMLElement, options: 
   await loadArt(game.textures);
   const ui = new HomeUi(host);
   ui.onExit = options.exit;
+  ui.onClock = who => options.open('plans:' + who);
   const scene = new HomeScene({ open: options.open, calm: options.calm, ui, link: new HomeLink() });
   game.scene.add('home', scene, false);
   if (import.meta.env.DEV) (window as unknown as { __home?: HomeScene }).__home = scene;   // для проверок из консоли и из tools/: в собранном сайте этого нет

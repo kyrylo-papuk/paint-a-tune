@@ -10,7 +10,7 @@ try {
   // чистое хранилище и «день» у второго: иначе его человечек спит и тест про поцелуй стоя не пройдёт
   await page.goto(BASE + '?offline&as=a', { waitUntil: 'networkidle2' });
   await page.evaluate(() => localStorage.clear());
-  await page.evaluateOnNewDocument(() => { const real = Date.now.bind(Date); const shift = Date.UTC(2026, 5, 15, 9, 0, 0) - real(); Date.now = () => real() + shift; });   // 09:00 UTC = 12:00 Киев, 17:00 Шанхай
+  await page.evaluateOnNewDocument(() => { const real = Date.now.bind(Date); const shift = Date.UTC(2026, 5, 15, 9, 0, 0) - real(); Date.now = () => real() + shift; });   // 09:00 UTC = 10:00 Лиссабон, 17:00 Шанхай
   await page.goto('about:blank');   // иначе смена одного лишь #… страницу не перезагрузит
   await page.goto(BASE + '?offline&as=a#home', { waitUntil: 'networkidle2' });
   let s = await until(page, st => st.cls.includes('is-home') && !st.cls.includes('is-veiled'), 15000);

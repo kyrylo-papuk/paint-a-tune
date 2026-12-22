@@ -4,5 +4,6 @@
  * снять подписки на данные, таймеры, слушатели на window/document. Вне root ничего не трогает.
  */
 export interface AppModule {
-  mount(root: HTMLElement): (() => void) | void;
+  /** arg — уточнение из того, чем открыли: например, чьё расписание («plans:b» → 'b') */
+  mount(root: HTMLElement, arg?: string): (() => void) | void;
 }

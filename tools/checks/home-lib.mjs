@@ -64,7 +64,7 @@ export async function tapWorld(page, wx, wy, touch = false) {
   // место шире окна (городская квартира, телефон), и точка сейчас за краем экрана или под кнопками: человек сначала дошёл бы туда;
   // в проверке то же нажатие отдаём сцене напрямую — дальше оно идёт тем же путём
   const view = page.viewport();
-  if (p.x < 4 || p.y < 100 || p.x > view.width - 4 || p.y > view.height - 70) {
+  if (p.x < 4 || p.y < 150 || p.x > view.width - 4 || p.y > view.height - 70) {   // сверху — две строки кнопок: «кто дома» и часы с музыкой
     await page.evaluate((x, y) => window.__home.tap({ x, y }), wx, wy);
     return p;
   }
