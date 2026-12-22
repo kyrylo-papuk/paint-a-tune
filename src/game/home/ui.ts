@@ -1,13 +1,11 @@
 // Кнопки дома поверх игры: кто дома, переезд между домиком и городской квартирой, выход обратно в картинку, «поцеловать», «в кровать» и облачка-эмоции.
-// Под ними — двое часов (у каждого своё время; нажми — откроется его расписание на сегодня) и музыка.
+// Под ними — музыка. А навели мышь на часы на стене — рядом всплывает расписание этого человека на сегодня (только посмотреть).
 // Это обычные кнопки страницы: текст остаётся чётким при любом масштабе, а с клавиатуры до них можно дойти Tab.
 import bitsArt from '@/assets/home/bits.png';
 import chibiA from '@/assets/home/chibi-a.png';
 import chibiB from '@/assets/home/chibi-b.png';
-import { timeIn, zoneOf } from '@/core/clock';
 import { t } from '@/core/i18n';
 import { session, type Who } from '@/core/session';
-import { store } from '@/core/store';
 import { read, write } from '@/core/storage';
 import { bits, type PlaceId } from './data';
 import { createMusic, type Music } from './music';
@@ -40,8 +38,6 @@ export class HomeUi {
   onKiss: () => void = () => {};
   onBed: () => void = () => {};
   onEmote: (name: string) => void = () => {};
-  /** нажали на часы: открыть расписание этого человека */
-  onClock: (who: Who) => void = () => {};
 
   private readonly root: HTMLElement;
   private readonly who: HTMLElement;
@@ -56,8 +52,9 @@ export class HomeUi {
   private whoText = '';
   private seated: boolean | null = null;
   private edgePos = '';
-  private readonly clocks: { who: Who; time: HTMLElement; el: HTMLElement }[] = [];
-  private clockTimer = 0;
+  private readonly peekEl: HTMLElement;
+  private peekWho: Who | null = null;
+  private unpeek: (() => void) | null = null;
   private readonly music: Music;
   private readonly player: HTMLElement;
   private readonly musicBtn: HTMLButtonElement;
@@ -72,7 +69,6 @@ export class HomeUi {
       <div class="home-head">
         <div class="home-top"><span class="home-who" role="status"></span><span class="home-gap"></span><button type="button" class="home-btn home-go"><i></i><span></span></button><button type="button" class="home-btn home-exit"><i data-pic="frame"></i><span></span></button></div>
         <div class="home-time">
-          <span class="home-clocks"></span>
           <button type="button" class="home-btn home-music" aria-haspopup="true" aria-expanded="false"><i class="home-eq" aria-hidden="true"><b></b><b></b><b></b></i><span class="home-lbl"></span></button>
           <div class="home-player" hidden>
             <p class="home-track"></p>
@@ -82,6 +78,7 @@ export class HomeUi {
         </div>
       </div>
       <p class="home-toast" role="status" hidden></p>
+      <div class="home-peek app-plans" hidden></div>
       <button type="button" class="home-edge" hidden><i class="home-face"></i></button>
       <p class="home-hint" hidden></p>
       <div class="home-bar">
@@ -123,19 +120,7 @@ export class HomeUi {
       emotes.append(button);
     }
 
-    // часы: у каждого своё время — нажми, и откроется его расписание на сегодня
-    const clockBox = q('.home-clocks');
-    for (const who of ['a', 'b'] as const) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'home-btn home-clock' + (who === session.me ? ' is-me' : '');
-      button.innerHTML = '<i class="home-face"></i><time></time>';
-      button.querySelector<HTMLElement>('.home-face')!.style.backgroundImage = `url("${FACES[who]}")`;
-      button.title = t('homeClock', { name: session.names[who] });
-      button.onclick = () => this.onClock(who);
-      clockBox.append(button);
-      this.clocks.push({ who, time: button.querySelector('time')!, el: button });
-    }
+    this.peekEl = q('.home-peek');
 
     // музыка: своя на каждом устройстве; что играло и как громко — запоминается
     let saved: { track?: string; vol?: number } = {};
@@ -183,8 +168,6 @@ export class HomeUi {
 
   show(): void {
     this.root.hidden = false;
-    this.tickClocks();
-    this.clockTimer = window.setInterval(() => this.tickClocks(), 15_000);
     if (this.resume) this.music.play();
     if (read(HINT_KEY)) return;
     this.hintEl.textContent = t('homeHint');
@@ -195,20 +178,38 @@ export class HomeUi {
   hide(): void {
     this.root.hidden = true;
     this.dropHint(false);
-    clearInterval(this.clockTimer);
+    this.peek(null);
     this.openPlayer(false);
     this.resume = this.music.playing;   // из дома ушли — музыка остаётся в доме
     this.music.pause();
   }
 
-  private tickClocks(): void {
-    const now = store.now();
-    for (const clock of this.clocks) {
-      const time = timeIn(zoneOf(clock.who), now), hour = Math.floor(time.minutes / 60);
-      clock.time.textContent = time.hm;
-      clock.el.classList.toggle('is-night', hour >= 23 || hour < 7);
-      clock.el.setAttribute('aria-label', t('homeClock', { name: session.names[clock.who] }) + ' · ' + time.hm);
+  /** Мышь над часами на стене: рядом с ними — расписание этого человека, только посмотреть. null — мышь ушла. */
+  peek(who: Who | null, at?: { x: number; y: number }): void {
+    if (who !== this.peekWho) {
+      this.peekWho = who;
+      this.unpeek?.();
+      this.unpeek = null;
+      this.peekEl.hidden = true;
+      this.peekEl.replaceChildren();
+      if (!who) return;
+      void import('@/apps/plans').then(plans => {
+        if (this.peekWho !== who) return;   // пока грузилось, мышь уже ушла
+        this.unpeek = plans.mount(this.peekEl, who + ':peek') ?? null;
+        this.peekEl.hidden = false;
+        this.placePeek(at);
+      });
+      return;
     }
+    if (who && at) this.placePeek(at);
+  }
+
+  /** Расписание всплывает правее и ниже часов, но не за краем экрана. */
+  private placePeek(at?: { x: number; y: number }): void {
+    if (!at || this.peekEl.hidden) return;
+    const w = this.peekEl.offsetWidth, h = this.peekEl.offsetHeight, W = this.root.clientWidth, H = this.root.clientHeight;
+    const x = Math.max(8, Math.min(at.x + 18, W - w - 8)), y = Math.max(8, Math.min(at.y + 18, H - h - 8));
+    this.peekEl.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
   }
 
   private openPlayer(open: boolean): void {

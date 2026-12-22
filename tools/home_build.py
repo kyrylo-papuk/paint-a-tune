@@ -224,8 +224,7 @@ p.put(S['flower_blue'], 6, 11, dy=-2, over=True)
 # --- гостиная: камин посередине, перед ним ковёр с подушкой ---
 lx0 = p.cell(8, 0)[0]
 p.put(S['bookshelf'], 8, 0, 3)
-p.hang(S['pic_land'], lx0 + 3, wall_y + 9)
-p.hang(S['pic_map'], lx0 + 35, wall_y + 10)
+# слева от камина стена пустая: там висят двое часов — их рисует сама игра (они идут), см. WALL_CLOCKS в src/game/home/HomeScene.ts
 p.hang(S['book_stand'], lx0 + 4, OY - 32 - 13)
 p.put(firewood(), 11, 0, dy=-1)
 chim_x = p.cell(12, 0)[0] - 7
@@ -300,7 +299,7 @@ p.spot('bed', 'lie', [bx, by, 32, 47], {
 
 # --- свет ---
 p.light(fire_x, fire_y, WARM, 1.0, 120, 0.5, 'fire')
-candle(lx0 + 30, wall_y + 27, 0.45, 50)
+candle(lx0 + 4, wall_y + 27, 0.45, 50)   # свеча с краю полки: середину над ней занимают подписи часов
 for wx in (dx0 + 24, p.cell(24, 0)[0] + 16):          # лунные пятна на полу под окнами
     p.light(wx, OY + 30, MOON, 0.34, 50, glow=False)
 

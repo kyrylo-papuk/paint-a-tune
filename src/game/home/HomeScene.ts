@@ -3,8 +3,10 @@
 // Если второго сейчас нет, его человечек живёт сам: бродит, ночью (по часам своего города) спит, приходит посидеть рядом.
 // Нажал на второго — подошёл и поцеловал. Кровать, диван, стол, коврик у огня, душ — «места на двоих»: устроились оба — обнимаются.
 // Какие это места и как в них сидят, записано в данных места (data.ts): сцена про «кровать» или «диван» ничего не знает.
+// На стене гостиной висят двое часов — её и его, каждые идут по своему поясу. Навёл мышь — видно расписание на сегодня, нажал — оно открывается.
 import * as Phaser from 'phaser';
 import { clocks } from '@/config';
+import { labelOf, timeIn, zoneOf } from '@/core/clock';
 import { t } from '@/core/i18n';
 import { session, type Who } from '@/core/session';
 import { store } from '@/core/store';
@@ -22,6 +24,9 @@ const STEER_MS = 110;
 const REPORT_MS = 350;   // не чаще этого рассказываем второму телефону, куда идём, пока ведём пальцем
 const NAP_MS = 5000;     // столько лежит один — и засыпает
 const FADE_MS = 240;     // переезд: столько темнеет занавес и столько же светлеет
+/** Часы на стене гостиной: центр циферблата в каждом месте. Слева её, справа его (в городе — по сторонам от телевизора). Стену под них оставляют пустой tools/home_build.py и tools/city_build.py. */
+const WALL_CLOCKS: Record<PlaceId, Record<Who, [number, number]>> = { city: { b: [271, 37], a: [369, 37] }, village: { b: [167, 36], a: [189, 36] } };
+const CLOCK_SIZE = 19;
 const CAT_SPEED = 46;    // кот идёт на колени чуть медленнее человечка
 const INK = '#201729';   // самый тёмный цвет рисунка
 const KEYS: Record<string, string> = { ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r' };
@@ -87,6 +92,8 @@ export class HomeScene extends Phaser.Scene {
   private mateKnown = false;
   private mateNight = false;
   private clockAt = 0;
+  /** когда перерисовать стрелки часов на стене */
+  private wallTick = 0;
   /** жизнь человечка без хозяина: когда следующая прогулка, когда сесть и встать, какое дело он выбрал себе сам */
   private readonly npc = { next: 0, hold: 0, sitAt: 0, upAt: 0, to: '', own: '', ownUntil: 0 };
   /** кто-то идёт целовать: ждём, пока оба окажутся рядом */
@@ -134,6 +141,7 @@ export class HomeScene extends Phaser.Scene {
     ui.onTravel = () => this.travel();
 
     this.input.on('pointerdown', this.down, this);
+    this.input.on(Phaser.Input.Events.GAME_OUT, () => this.opts.ui.peek(null));   // мышь ушла с игры — подсмотренное расписание прячется
     this.input.on('pointermove', this.move, this);
     this.input.on('pointerup', this.up, this);
     // отпустили мимо игры — но слушаем только тот палец, что вёл человечка: вторым в это время могли нажать кнопку облачка
@@ -158,6 +166,10 @@ export class HomeScene extends Phaser.Scene {
     };
     make('home-shadow', ['..########..', '############', '############', '..########..'], INK);
     make('home-ring', ['...######...', '.##......##.', '#..........#', '#..........#', '.##......##.', '...######...'], '#ffe9c4');
+    for (const who of ['a', 'b'] as const) {   // циферблаты на стене: стрелки рисуются заново, пока часы идут
+      const key = 'wall-clock-' + who;
+      if (!this.textures.exists(key)) this.textures.createCanvas(key, CLOCK_SIZE, CLOCK_SIZE)?.setFilter(Phaser.Textures.FilterMode.NEAREST);
+    }
   }
 
   // ---------- место ----------
@@ -195,6 +207,18 @@ export class HomeScene extends Phaser.Scene {
     if (d.cat) [this.catPos.x, this.catPos.y] = [d.cat.x, d.cat.y];
     this.catInLap = false;
     this.catUntil = 0;
+    const dim = place.id === 'city' ? 0xd2cce2 : 0xffffff;   // в городе в гостиной полумрак — белый циферблат не должен светиться
+    for (const who of ['b', 'a'] as const) {
+      const [x, y] = WALL_CLOCKS[place.id][who];
+      this.add.image(x + 1, y + 1, 'wall-clock-' + who).setDepth(-81).setTint(0x000000).setAlpha(0.28);   // тень на стене
+      this.add.image(x, y, 'wall-clock-' + who).setDepth(-80).setTint(dim);
+      // подпись — обычным шрифтом в большом разрешении: пиксельными буквами «晚晴» не написать
+      const label = this.add.text(x, y + 11, labelOf(who), { fontFamily: 'system-ui, "PingFang SC", "Microsoft YaHei", sans-serif', fontSize: '4px', fontStyle: 'bold', color: '#ffe9c4', resolution: 12 })
+        .setOrigin(0.5, 0).setDepth(-79);
+      label.texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
+      this.add.rectangle(x, y + 11, Math.ceil(label.width) + 2, Math.ceil(label.height), 0x201729, 0.8).setOrigin(0.5, 0).setDepth(-80);
+    }
+    this.wallTick = 0;
     this.marker = this.add.image(0, 0, 'home-ring').setDepth(-50).setAlpha(0);
     this.lure = this.add.image(0, 0, 'home-bits', 'love-small').setDepth(FX - 1).setVisible(false);
     this.curtain = this.add.rectangle(d.width / 2, d.height / 2, d.width * 8, d.height * 16, Phaser.Display.Color.HexStringToColor(d.void).color).setDepth(FX + 500).setAlpha(0);
@@ -325,6 +349,7 @@ export class HomeScene extends Phaser.Scene {
     if (covered === this.covered) return;
     this.covered = covered;
     if (covered) {
+      this.opts.ui.peek(null);
       this.input.enabled = false;
       this.finger = null;
       this.keys.clear();
@@ -684,6 +709,52 @@ export class HomeScene extends Phaser.Scene {
     return this.mateNight || this.place.spot(this.opts.link.matePose?.act ?? '')?.kind === 'lie';
   }
 
+  /** Пиксельные офисные часы: толстый чёрный ступенчатый ободок, белый циферблат, риски, клетчатые стрелки (чёрный пиксель через цветной: у неё розовый, у него синий). */
+  private drawClock(who: Who): void {
+    const tex = this.textures.get('wall-clock-' + who) as Phaser.Textures.CanvasTexture;
+    const ctx = tex.context, c = (CLOCK_SIZE - 1) / 2;
+    const dot = (x: number, y: number, color: string): void => { ctx.fillStyle = color; ctx.fillRect(Math.round(x), Math.round(y), 1, 1); };
+    const tone = who === 'b' ? '#d4626e' : '#4f74c4';
+    ctx.clearRect(0, 0, CLOCK_SIZE, CLOCK_SIZE);
+    for (let y = 0; y < CLOCK_SIZE; y++) for (let x = 0; x < CLOCK_SIZE; x++) {
+      const d = Math.hypot(x - c, y - c);
+      if (d <= 9.2) dot(x, y, d > 7.3 ? INK : '#fbf8f0');
+    }
+    for (let h = 0; h < 12; h++) {   // риски: на 12, 3, 6, 9 — чёрточки в два пикселя, остальные — точки
+      const a = (h / 12) * Math.PI * 2, s = Math.sin(a), k = -Math.cos(a);
+      dot(c + s * 6.2, c + k * 6.2, h % 3 ? '#7d7370' : INK);
+      if (h % 3 === 0) dot(c + s * 5.2, c + k * 5.2, INK);
+    }
+    const minutes = timeIn(zoneOf(who), store.now()).minutes;
+    const hand = (turn: number, len: number, wide: boolean): void => {
+      const a = turn * Math.PI * 2, s = Math.sin(a), k = -Math.cos(a);
+      for (let i = 1; i <= len; i++) {
+        const color = i % 2 ? INK : tone;
+        dot(c + s * i, c + k * i, color);
+        if (wide) dot(c + s * i + Math.abs(k) * 0.9, c + k * i + Math.abs(s) * 0.9, color === INK ? tone : INK);   // часовая — в две клетки толщиной
+      }
+    };
+    hand(((minutes / 60) % 12) / 12, 3, true);
+    hand((minutes % 60) / 60, 6, false);
+    dot(c, c, INK);
+    tex.refresh();
+  }
+
+  /** Чьи часы на стене под этой точкой (с подписью вместе), если чьи-то. */
+  private wallClockAt(x: number, y: number): Who | null {
+    for (const who of ['a', 'b'] as const) {
+      const [cx, cy] = WALL_CLOCKS[this.place.id][who];
+      if (Math.abs(x - cx) <= 10.5 && y >= cy - 10.5 && y <= cy + 17) return who;
+    }
+    return null;
+  }
+
+  /** Точка картинки → точка страницы (CSS-пиксели), как для лица второго у края экрана. */
+  private toScreen(x: number, y: number): { x: number; y: number } {
+    const cam = this.cameras.main, k = this.scale.zoom, z = this.zoom;
+    return { x: ((x - this.viewX) * z + cam.width / 2) * k, y: ((y - this.viewY) * z + cam.height / 2) * k };
+  }
+
   private refreshClock(time: number): void {
     if (time < this.clockAt) return;
     this.clockAt = time + 15_000;
@@ -1008,9 +1079,11 @@ export class HomeScene extends Phaser.Scene {
       finger.x = p.x;
       finger.y = p.y;
     } else if (!p.wasTouch) {   // мышь без нажатия: показываем, на что можно нажать
-      const w = this.toWorld(p.x, p.y);
-      const live = this.mate.hit(w.x, w.y, 2) || this.me.hit(w.x, w.y, 0) || this.catHit(w.x, w.y) || !!this.spotAt(w.x, w.y);
+      const w = this.toWorld(p.x, p.y), clock = this.fade ? null : this.wallClockAt(w.x, w.y);
+      const live = !!clock || this.mate.hit(w.x, w.y, 2) || this.me.hit(w.x, w.y, 0) || this.catHit(w.x, w.y) || !!this.spotAt(w.x, w.y);
       this.game.canvas.style.cursor = live ? 'pointer' : 'default';
+      if (clock) { const [cx, cy] = WALL_CLOCKS[this.place.id][clock]; this.opts.ui.peek(clock, this.toScreen(cx + 10, cy + 6)); }
+      else this.opts.ui.peek(null);
     }
   }
 
@@ -1046,6 +1119,11 @@ export class HomeScene extends Phaser.Scene {
   private tap(w: { x: number; y: number }): void {
     const { me, mate } = this;
     this.opts.ui.dropHint();
+    const clock = this.fade ? null : this.wallClockAt(w.x, w.y);
+    if (clock) {   // часы на стене: открыть расписание этого человека; сам человечек никуда не идёт
+      this.opts.ui.peek(null);
+      return this.opts.open('plans:' + clock);
+    }
     if (!this.free()) return;
     if (mate.hit(w.x, w.y, 4) && !me.hit(w.x, w.y, -3)) return this.kissMate();
     if (me.hit(w.x, w.y, 1)) return this.say('heart');
@@ -1112,6 +1190,7 @@ export class HomeScene extends Phaser.Scene {
     this.fading(delta);   // здесь место может смениться — человечки после этого уже новые
     const { me, mate } = this;
     this.refreshClock(time);
+    if (time >= this.wallTick) { this.wallTick = time + 10_000; this.drawClock('a'); this.drawClock('b'); }
     this.drive();
     this.steer(time);
     if (this.mateKnown && !this.mateOnline && !this.fade) this.life(time);   // пока база не ответила, о втором ничего не известно — его человечек просто ждёт

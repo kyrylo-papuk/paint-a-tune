@@ -39,10 +39,10 @@ try {
   s = await until(page, st => st.me.lean > 2 && st.mate.lean > 2, 20000, 40);
   check('поцелуй: оба потянулись друг к другу', s, JSON.stringify(s && [s.me, s.mate]));
   if (s) check('стоят рядом в одном ряду, лицом друг к другу', Math.abs(s.me.y - s.mate.y) < 4 && Math.abs(Math.abs(s.me.x - s.mate.x) - 16) < 5 && s.me.eyes && s.mate.eyes && s.me.dir !== s.mate.dir);
-  await sleep(250);
+  // сердечки вылетают чуть позже, чем оба потянулись (меньше секунды) — ждём их, а не угадываем паузу
+  s = await until(page, st => st.fx > 0, 3000);
   await shot(page, 'solo-2-kiss');
-  s = await state(page);
-  check('над ними сердечки', s.fx > 0, 'fx=' + s.fx);
+  check('над ними сердечки', s, 'fx=' + (await state(page)).fx);
   let kisses = (await live())?.kisses;
   check('поцелуй записан для того, кого нет дома', kisses && kisses.b === 1, JSON.stringify(kisses));
   await sleep(1800);

@@ -740,11 +740,9 @@ for col in (17, 18, 19, 20):                                                  # 
 on_top(photo(), 17, 0)
 on_top(stack(['#8eaace', '#db8172']), 20, 0)
 p.put(tile(35, 9, 1, 2, key=()), 15, 0)
-p.hang(tile(31, 7, key=()), lx + 8, wall_y + 6)
+# по сторонам от телевизора стена пустая: там висят двое часов — их рисует сама игра (они идут), см. WALL_CLOCKS в src/game/home/HomeScene.ts
 p.put(speaker(), 16, 0, dy=-1)                                               # колонки по сторонам от тумбы
 p.put(speaker(), 21, 0, dy=-1)
-p.hang(window(26, 30, 170, 2), lx + len(LIVING) * T - 28, wall_y + 8, shine=True)
-city_light(lx + len(LIVING) * T - 16, 0.26, 46)
 p.put(PLANT_BLUE, 22, 0, dy=-1)
 p.put(rug(76, 74, pattern(47, 12, '#c7bca9', '#8597bc'), '#8597bc'), 17, 3, 4, 5, dy=-4, walk=True)
 

@@ -3,6 +3,8 @@ import { clocks } from '@/config';
 import type { Who } from './session';
 
 export const zoneOf = (who: Who): string => clocks.find(c => c.who === who)?.zone ?? 'UTC';
+/** Подпись человека на часах: «晚晴», «Kyrylo». */
+export const labelOf = (who: Who): string => clocks.find(c => c.who === who)?.label ?? who;
 
 export interface ZoneTime {
   /** число у человека: 2026-12-22 */
@@ -38,6 +40,11 @@ export function instantOf(zone: string, day: string, hm: string): number {
   const offset = (ms: number): number => { const [fy, fm, fd, fh, fmin] = fields(zone, ms); return Date.UTC(fy, fm - 1, fd, fh, fmin) - ms; };
   return wall - offset(wall - offset(wall));   // второй заход — на случай перевода часов между «примерно» и «точно»
 }
+
+/** «08:30» → 510 минут; 24:00 — конец дня, 1440. */
+export const minutesOf = (hm: string): number => { const [h, m] = hm.split(':').map(Number); return h * 60 + m; };
+/** 510 → «08:30»; 1440 → «24:00». Всегда 24 часа, без AM/PM. */
+export const hmOf = (minutes: number): string => `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
 
 /** Соседний день: shiftDay('2026-12-31', 1) = '2027-01-01'. */
 export function shiftDay(day: string, n: number): string {

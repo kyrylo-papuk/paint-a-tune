@@ -4,13 +4,8 @@
 .home-head { position: absolute; top: calc(54px + var(--safe-top)); left: calc(12px + var(--safe-left)); right: calc(12px + var(--safe-right)); display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .home-top { display: flex; align-items: center; gap: 8px; align-self: stretch; }
 
-/* часы и музыка — второй строкой под табличкой «кто дома» */
+/* музыка — второй строкой под табличкой «кто дома» */
 .home-time { position: relative; display: flex; align-items: center; gap: 8px; }
-.home-clocks { display: flex; gap: 8px; }
-.home-clock { gap: 7px; padding: 4px 10px 4px 6px; font: 600 15px/1 var(--mono-font); letter-spacing: .02em; }
-.home-clock .home-face { width: 32px; height: 26px; margin: 0; background-size: 160px 128px; }
-.home-clock.is-me { border-style: double; border-width: 4px; padding-block: 2px; }
-.home-clock.is-night time::after { content: " ☾"; color: #cfc8ff; font-weight: 400; }
 .home-music { padding-inline: 10px; }
 .home-music .home-lbl { max-width: 14em; overflow: hidden; text-overflow: ellipsis; }
 /* три полоски эквалайзера: пляшут, пока играет */
@@ -61,6 +56,9 @@
 .home-face { width: 32px; height: 26px; margin: 5px auto 0; background-size: 160px 128px; }
 @keyframes homeEdge { 50% { scale: 1.1; } }
 
+/* подсмотреть расписание, пока мышь над часами на стене */
+.home-peek { position: absolute; left: 0; top: 0; z-index: 3; width: min(560px, calc(100% - 16px)); border: 2px solid var(--cream); box-shadow: 6px 6px 0 rgba(0, 0, 0, .45); pointer-events: none; animation: homePlayer .15s ease-out both; }
+
 @media (max-width: 520px) {
   .home-bar { gap: 6px; }
   .home-emotes { gap: 4px; margin-left: 2px; }
@@ -72,8 +70,6 @@
   .home-top { gap: 6px; }
   .home-top .home-btn { padding: 6px 8px; }
   .home-time { gap: 6px; }
-  .home-clocks { gap: 6px; }
-  .home-clock { padding-right: 8px; font-size: 14px; }
   .home-music .home-lbl { display: none; }   /* на телефоне у музыки — только полоски, название видно в самом плеере */
   :lang(en) .home-exit span { display: none; }   /* английские подписи длиннее: у выхода остаётся значок-картина, у переезда — слова */
 }

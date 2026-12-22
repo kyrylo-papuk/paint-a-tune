@@ -10,8 +10,8 @@ export interface AppDef {
   icon: string;
   /** desktop — ярлык на рабочем столе компьютера; wall — висит на стене слева; home — открывается часами в доме */
   place: 'desktop' | 'wall' | 'home';
-  /** window — окно с заголовком; full — на весь экран, со своим фоном */
-  frame: 'window' | 'full';
+  /** window — окно с заголовком; full — на весь экран, со своим фоном; panel — панель по размеру содержимого посреди экрана */
+  frame: 'window' | 'full' | 'panel';
   /** на рабочем столе выглядит папкой, а не значком программы */
   folder?: boolean;
   load: () => Promise<AppModule>;
@@ -24,7 +24,7 @@ export const APPS: Record<AppId, AppDef> = {
   halves: { id: 'halves', title: 'appHalves', icon: '💞', place: 'desktop', frame: 'window', folder: true, load: () => import('./halves') },
   flowers: { id: 'flowers', title: 'appFlowers', icon: '🌸', place: 'wall', frame: 'full', load: () => import('./flowers') },
   letter: { id: 'letter', title: 'appLetter', icon: '💌', place: 'wall', frame: 'full', load: () => import('./letter') },
-  plans: { id: 'plans', title: 'appPlans', icon: '🕰', place: 'home', frame: 'window', load: () => import('./plans') },
+  plans: { id: 'plans', title: 'appPlans', icon: '🕰', place: 'home', frame: 'panel', load: () => import('./plans') },
 };
 
 export const isAppId = (id: string): id is AppId => id in APPS;
