@@ -10,6 +10,7 @@ import sys
 
 from PIL import Image, ImageDraw
 
+from festive import garland, tree
 from homekit import DOWN, INK, LEFT, PACKS, RIGHT, Place, T, pixels, recolor, rgb
 
 ARGS = [a for a in sys.argv[1:] if not a.startswith('--')]
@@ -743,7 +744,12 @@ p.put(tile(35, 9, 1, 2, key=()), 15, 0)
 # по сторонам от телевизора стена пустая: там висят двое часов — их рисует сама игра (они идут), см. WALL_CLOCKS в src/game/home/HomeScene.ts
 p.put(speaker(), 16, 0, dy=-1)                                               # колонки по сторонам от тумбы
 p.put(speaker(), 21, 0, dy=-1)
-p.put(PLANT_BLUE, 22, 0, dy=-1)
+# Новый год: ёлка в углу у окна гостиной и гирлянда над телевизором
+xmas, xmas_lights, (gx, gy) = tree(K)
+xt, yt = p.put(xmas, 22, 1, dx=-3, over=True, key='xmas-tree')
+p.anim('xmas-lights', xt, yt, xmas_lights, 600, p.oy + 2 * T - 1.5)       # чуть выше самой ёлки: тот, кто перед ней, всё равно поверх
+p.light(xt + gx, yt + gy, WARM, 0.4, 46, 0.3, 'candle')
+p.anim('garland-tv', tv_x, tv_y - 4, [garland(screen.size[0], f, K) for f in range(2)], 700, -90)
 p.put(rug(76, 74, pattern(47, 12, '#c7bca9', '#8597bc'), '#8597bc'), 17, 3, 4, 5, dy=-4, walk=True)
 
 

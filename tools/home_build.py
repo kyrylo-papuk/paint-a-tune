@@ -7,6 +7,7 @@ import sys
 
 from PIL import Image
 
+from festive import garland, stocking, tree
 from homekit import DOWN, INK, PACKS, Place, T, UP, cut, pixels, recolor, rgb
 
 DEBUG = sys.argv[1] if len(sys.argv) > 1 else None
@@ -266,7 +267,14 @@ lamp_x, lamp_y = p.put(floor_lamp(), 10, 9, dy=-1, over=True, key='floor-lamp')
 p.shining.append((floor_lamp().crop((0, 0, 8, 6)), lamp_x, lamp_y))
 p.light(lamp_x + 4, lamp_y + 4, WARM, 0.8, 76, 0.04, 'lamp')
 p.put(S['chest'], 8, 3, 2, 1, dy=-3)
-p.put(S['plant_tall'], 17, 4, over=True)
+# Новый год: ёлка у стены между гостиной и спальней, гирлянда на дымоходе, носки на камине — её и его
+xmas, xmas_lights, (gx, gy) = tree(INK)
+xt, yt = p.put(xmas, 17, 4, dx=-3, over=True, key='xmas-tree')
+p.anim('xmas-lights', xt, yt, xmas_lights, 600, p.oy + 5 * T - 1.5)       # чуть выше самой ёлки: тот, кто перед ней, всё равно поверх
+p.light(xt + gx, yt + gy, WARM, 0.4, 46, 0.3, 'candle')
+p.anim('garland-fire', chim_x, wall_y + 11, [garland(S['stone'].size[0], f, INK) for f in range(2)], 700, -90)
+p.hang(stocking(rgb('#e0453a'), rgb('#fffaf0'), INK), fx0 + 5, fy0 + 14)
+p.hang(stocking(rgb('#4f86d9'), rgb('#fffaf0'), INK), fx0 + 18, fy0 + 14)
 p.put(S['flower_blue'], 8, 11, dy=-2, over=True)
 p.put(S['plant'], 17, 11, dy=-2, over=True)
 candle(p.cell(14, 0)[0] + 9, wall_y + 24, 0.45, 50)

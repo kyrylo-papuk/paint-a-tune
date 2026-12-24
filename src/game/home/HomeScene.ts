@@ -165,6 +165,8 @@ export class HomeScene extends Phaser.Scene {
       tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
     };
     make('home-shadow', ['..########..', '############', '############', '..########..'], INK);
+    make('home-snow', ['#'], '#ffffff');
+    make('home-flake', ['.#.', '#.#', '.#.'], '#ffffff');
     make('home-ring', ['...######...', '.##......##.', '#..........#', '#..........#', '.##......##.', '...######...'], '#ffe9c4');
     for (const who of ['a', 'b'] as const) {   // циферблаты на стене: стрелки рисуются заново, пока часы идут
       const key = 'wall-clock-' + who;
@@ -203,6 +205,7 @@ export class HomeScene extends Phaser.Scene {
         .setBlendMode(Phaser.BlendModes.ADD).setAlpha(base).setDepth(FX - 100);
       this.glows.push({ img, base, flicker: this.opts.calm ? 0 : g.flicker, seed: Math.random() * 100 });
     }
+    if (!this.opts.calm) this.snow(d.width, d.height);
     this.cat = d.cat ? this.add.image(d.cat.x, d.cat.y, 'home-bits', 'cat-sit').setOrigin(0.5, 1) : null;
     if (d.cat) [this.catPos.x, this.catPos.y] = [d.cat.x, d.cat.y];
     this.catInLap = false;
@@ -707,6 +710,18 @@ export class HomeScene extends Phaser.Scene {
 
   private mateSleepy(): boolean {
     return this.mateNight || this.place.spot(this.opts.link.matePose?.act ?? '')?.kind === 'lie';
+  }
+
+  /** Новый год: по комнатам тихо идёт снег — много мелких точек и редкие снежинки покрупнее. */
+  private snow(width: number, height: number): void {
+    for (const [key, every, slow, fast] of [['home-snow', 110, 7, 13], ['home-flake', 650, 9, 15]] as const) {
+      const life = (height / slow) * 1000 + 2000;
+      this.add.particles(0, 0, key, {
+        x: { min: -20, max: width + 20 }, y: -6, speedY: { min: slow, max: fast }, speedX: { min: -4, max: 4 },
+        alpha: { min: 0.4, max: 0.85 }, lifespan: life, frequency: every, advance: life,   // advance: снег уже идёт, когда вошли
+        deathZone: { type: 'onLeave', source: new Phaser.Geom.Rectangle(-30, -20, width + 60, height + 30) },
+      }).setDepth(FX - 2);
+    }
   }
 
   /** Пиксельные офисные часы: толстый чёрный ступенчатый ободок, белый циферблат, риски, клетчатые стрелки (чёрный пиксель через цветной: у неё розовый, у него синий). */
